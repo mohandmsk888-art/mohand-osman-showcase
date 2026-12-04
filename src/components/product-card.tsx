@@ -1,0 +1,13 @@
+import Link from "next/link";
+import type { ShowcaseProduct } from "@/lib/products";
+export default function ProductCard({product}:{product:ShowcaseProduct}){
+ const isShirt=product.product_type==="tshirt";
+ return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
+  <Link href={`/${isShirt?"tshirts":"books"}/${product.slug}`} className="block">
+   <div className={`flex aspect-[4/3] items-center justify-center ${isShirt?"bg-[#242424] text-[#f28b32]":"bg-[#eee2ce] text-[#1c3451]"}`}>
+    {product.image_urls[0]?<img src={product.image_urls[0]} alt={product.title} className="h-full w-full object-cover"/>:<span className="text-5xl font-black">{isShirt?"TL":"MO"}</span>}
+   </div>
+   <div className="p-5"><p className="text-xs text-[var(--muted)]">{product.brand_name}</p><h2 className="mt-2 font-bold">{product.title}</h2><p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--muted)]">{product.short_description}</p><span className="mt-4 inline-block text-sm font-bold">تفاصيل المنتج ←</span></div>
+  </Link>
+ </article>
+}
