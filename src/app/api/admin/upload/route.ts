@@ -1,0 +1,52 @@
+import { randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
+
+export const runtime = "nodejs";
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
+export async function POST(request: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  }
+
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File) || !ALLOWED_TYPES.has(file.type) || file.size <= 0 || file.size > MAX_FILE_SIZE) {
+    return NextResponse.json({ error: "اختر صورة JPG أو PNG أو WebP أو AVIF بحجم لا يتجاوز 5 ميجابايت." }, { status: 400 });
+  }
+
+  const endpoint = process.env.AWS_ENDPOINT_URL_S3;
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
+  if (!endpoint || !accessKeyId || !secretAccessKey || !process.env.AWS_REGION) {
+    return NextResponse.json({ error: "إعدادات تخزين الصور غير مكتملة على الخادم." }, { status: 503 });
+  }
+
+  const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" } as const)[file.type as "image/jpeg" | "image/png" | "image/webp" | "image/avif"];
+  const key = `products/${randomUUID()}.${extension}`;
+  const client = new S3Client({
+    region: process.env.AWS_REGION,
+    endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+
+  try {
+    await client.send(new PutObjectCommand({
+      Bucket: "showcase-images",
+      Key: key,
+      Body: Buffer.from(await file.arrayBuffer()),
+      ContentType: file.type,
+      CacheControl: "public, max-age=31536000, immutable",
+    }));
+    const base = endpoint.replace(/\/$/, "");
+    return NextResponse.json({ url: `${base}/showcase-images/${key}` });
+  } catch {
+    return NextResponse.json({ error: "تعذر رفع الصورة إلى التخزين." }, { status: 502 });
+  } finally {
+    client.destroy();
+  }
+}
