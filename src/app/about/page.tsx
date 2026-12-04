@@ -1,0 +1,2 @@
+export const metadata={title:"عنّي"};
+export default function About(){return <main className="container section max-w-3xl"><p className="kicker">ABOUT THE CREATOR</p><h1 className="title mt-4">أنا Mohand Osman</h1><p className="mt-6 leading-9 text-[var(--muted)]">أعمل على بناء عالم إبداعي يجمع بين التصميم والكتابة. من خلال TeeLoom أقدّم تصاميم التيشيرتات، ومن خلال اسمي أشارك الكتب والأفكار. لكل علامة هويتها ومساحتها الخاصة.</p><p className="mt-4 leading-8">هذه الصفحة ستُحدّث بسيرتك وقصتك الفعلية، دون اختلاق معلومات شخصية أو إنجازات.</p></main>}
