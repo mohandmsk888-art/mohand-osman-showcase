@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { listAdminProducts } from "@/lib/products";
-import { createProductAction, logoutAction } from "./actions";
+import { changeProductStatusAction, createProductAction, logoutAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "إدارة المنتجات" };
@@ -15,11 +15,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <form action={logoutAction}><button className="btn btn-outline" type="submit">تسجيل الخروج</button></form>
     </div>
     {params.created ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">تم إنشاء المنتج كمسودة بنجاح.</p> : null}
-    {params.error ? <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">تحقق من الحقول: الاسم والرابط المختصر ورابط Amazon HTTPS وروابط الصور HTTPS مطلوبة.</p> : null}
+    {params.updated ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">تم تحديث حالة المنتج.</p> : null}{params.error ? <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">تعذر تنفيذ العملية. راجع الحقول وتأكد من وجود رابط Amazon صالح وصورة HTTPS واحدة على الأقل قبل النشر.</p> : null}
     <section className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
       <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
         <h2 className="text-xl font-black">المنتجات الحالية ({products.length})</h2>
-        <div className="mt-5 space-y-3">{products.length ? products.map(p => <article key={p.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface)] p-4"><div><h3 className="font-bold">{p.title}</h3><p className="mt-1 text-xs text-[var(--muted)]" dir="ltr">{p.slug} · {p.brand_slug}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs">{p.status === "published" ? "منشور" : "مسودة"}</span></article>) : <p className="text-sm text-[var(--muted)]">لا توجد منتجات بعد.</p>}</div>
+        <div className="mt-5 space-y-3">{products.length ? products.map(p => <article key={p.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface)] p-4"><div><h3 className="font-bold">{p.title}</h3><p className="mt-1 text-xs text-[var(--muted)]" dir="ltr">{p.slug} · {p.brand_slug}</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-white px-3 py-1 text-xs">{p.status === "published" ? "منشور" : "مسودة"}</span><form action={changeProductStatusAction}><input type="hidden" name="slug" value={p.slug}/><input type="hidden" name="status" value={p.status === "published" ? "draft" : "published"}/><button className="text-xs font-bold underline" type="submit">{p.status === "published" ? "إلغاء النشر" : "نشر"}</button></form></div></article>) : <p className="text-sm text-[var(--muted)]">لا توجد منتجات بعد.</p>}</div>
       </div>
       <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
         <h2 className="text-xl font-black">إضافة منتج جديد</h2>
