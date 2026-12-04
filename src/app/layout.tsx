@@ -4,13 +4,16 @@ import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { LanguageSwitcher } from "@/components/language-switcher";
 
-export const metadata: Metadata = {
-  title: { default: "Mohand Osman | عالم من التصاميم والكلمات", template: "%s | Mohand Osman" },
-  description: "Discover TeeLoom designs and Mohand Osman books. Explore collections and product details.",
+export async function generateMetadata(): Promise<Metadata> {
+ const en = (await getLocale()) === "en";
+ return {
+  title: { default: en ? "Mohand Osman | A world of designs and words" : "Mohand Osman | عالم من التصاميم والكلمات", template: "%s | Mohand Osman" },
+  description: en ? "Discover TeeLoom designs and Mohand Osman books." : "اكتشف تصاميم TeeLoom وكتب Mohand Osman.",
   metadataBase: new URL("https://example.com"),
-  openGraph: { type: "website", locale: "ar_AR", title: "Mohand Osman", description: "A world of designs and words" },
+  openGraph: { type: "website", locale: en ? "en_US" : "ar_AR", title: "Mohand Osman", description: en ? "A world of designs and words" : "عالم من التصاميم والكلمات" },
   robots: { index: true, follow: true }
-};
+ };
+}
 
 export default async function RootLayout({children}:{children:React.ReactNode}) {
  const locale = await getLocale();
