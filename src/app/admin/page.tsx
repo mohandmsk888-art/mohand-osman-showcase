@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { listAdminProducts, verifiedAmazonUrl } from "@/lib/products";
+import { listAdminProducts } from "@/lib/products";
 import { changeProductStatusAction, createProductAction, logoutAction, updateProductAction } from "./actions";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { getLocale } from "@/lib/locale";
