@@ -20,10 +20,10 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
   const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
   return result.rows.map((row)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
-export async function listAdminProducts(): Promise<Array<{slug:string;title:string;status:string;brand_slug:string}>> {
+export async function listAdminProducts(): Promise<Array<{slug:string;title:string;status:string;brand_slug:string;short_description:string;amazon_url:string|null;image_urls:string[]}>> {
  const db=getPool();if(!db)return [];
- const result=await db.query(`SELECT p.slug,p.title,p.status,b.slug AS brand_slug FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
- return result.rows;
+ const result=await db.query(`SELECT p.slug,p.title,p.status,b.slug AS brand_slug,p.short_description,p.amazon_url,p.image_urls FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
+ return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
 
 export async function createDraftProduct(input:{title:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;amazonUrl:string;images:string[]}) {
@@ -34,6 +34,16 @@ export async function createDraftProduct(input:{title:string;slug:string;brand:"
    SELECT $1,id,$2,$3,$4,$5::jsonb,$6,'draft' FROM brands WHERE slug=$7`,
   [input.slug,input.productType,input.title,input.description,JSON.stringify(input.images),input.amazonUrl,input.brand]
  );
+}
+
+
+export async function updateProductDetails(input:{slug:string;title:string;description:string;amazonUrl:string;images:string[]}) {
+ const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
+ const result=await db.query(
+  "UPDATE products SET title=$1,short_description=$2,amazon_url=$3,image_urls=$4::jsonb,updated_at=now() WHERE slug=$5 RETURNING id",
+  [input.title,input.description,input.amazonUrl,JSON.stringify(input.images),input.slug]
+ );
+ if(!result.rowCount)throw new Error("Product not found");
 }
 
 export async function setProductStatus(slug:string,status:"draft"|"published") {
