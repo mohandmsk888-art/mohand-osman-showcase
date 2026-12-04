@@ -1,0 +1,46 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import { redirect } from "next/navigation";
+import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/lib/admin-auth";
+import { createDraftProduct, verifiedAmazonUrl } from "@/lib/products";
+import { revalidatePath } from "next/cache";
+
+export async function loginAction(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  const expectedEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const passwordHash = process.env.ADMIN_PASSWORD_HASH || "";
+  if (!expectedEmail || !passwordHash || !email || !password || email !== expectedEmail) {
+    redirect("/admin/login?error=1");
+  }
+  const valid = await bcrypt.compare(password, passwordHash);
+  if (!valid) redirect("/admin/login?error=1");
+  await createAdminSession(email);
+  redirect("/admin");
+}
+
+export async function logoutAction() {
+  await clearAdminSession();
+  redirect("/admin/login");
+}
+
+export async function createProductAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const title = String(formData.get("title") || "").trim();
+  const slug = String(formData.get("slug") || "").trim().toLowerCase();
+  const brand = String(formData.get("brand") || "");
+  const productType = brand === "teeloom" ? "tshirt" : brand === "mohand-osman" ? "book" : "";
+  const description = String(formData.get("description") || "").trim();
+  const amazonUrlRaw = String(formData.get("amazon_url") || "").trim();
+  const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
+  const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
+  if (!title || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !productType || !amazonUrl || images.some(x => !/^https:\/\//i.test(x))) {
+    redirect("/admin?error=validation");
+  }
+  await createDraftProduct({ title, slug, brand, productType, description, amazonUrl, images });
+  revalidatePath("/admin");
+  revalidatePath("/tshirts");
+  revalidatePath("/books");
+  redirect("/admin?created=1");
+}
