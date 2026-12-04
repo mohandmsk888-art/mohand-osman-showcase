@@ -39,6 +39,9 @@ export async function createDraftProduct(input:{title:string;titleEn:string;slug
 
 export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[]}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
+ const current=await db.query("SELECT status FROM products WHERE slug=$1 LIMIT 1",[input.slug]);
+ if(!current.rows[0])throw new Error("Product not found");
+ if(current.rows[0].status==="published" && (!verifiedAmazonUrl(input.amazonUrl) || input.images.length===0 || input.images.some(url=>!url.startsWith("https://")))) throw new Error("Published products need a valid Amazon URL and at least one HTTPS image");
  const result=await db.query(
   "UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,updated_at=now() WHERE slug=$7 RETURNING id",
   [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug]
