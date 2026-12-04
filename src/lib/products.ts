@@ -18,7 +18,7 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
   if(brandSlug){values.push(brandSlug);where.push(`b.slug=$${values.length}`);}
   if(featuredOnly)where.push("p.featured=true");
   const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
-  return result.rows.map((row:any)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
+  return result.rows.map((row)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
 export async function listAdminProducts(): Promise<Array<{slug:string;title:string;status:string;brand_slug:string}>> {
  const db=getPool();if(!db)return [];
