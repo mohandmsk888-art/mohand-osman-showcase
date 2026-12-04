@@ -1,0 +1,2 @@
+export const metadata={title:"سياسة الخصوصية"};
+export default function Privacy(){return <main className="container section max-w-3xl"><h1 className="title">سياسة الخصوصية</h1><p className="mt-6 leading-9 text-[var(--muted)]">في النسخة الأولية لا يتم جمع بيانات عبر نماذج نشطة أو تتبع إعلاني. عند تفعيل النشرة البريدية أو التحليلات، ستُحدّث هذه السياسة لتوضح البيانات التي تُجمع، والغرض منها، ومزود الخدمة، وطرق إلغاء الاشتراك أو طلب الحذف.</p></main>}
