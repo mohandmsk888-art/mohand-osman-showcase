@@ -1,0 +1,3 @@
+import Link from "next/link";
+export const metadata={title:"تواصل"};
+export default function Contact(){return <main className="container section max-w-3xl"><p className="kicker">CONTACT</p><h1 className="title mt-4">يسعدني تواصلك</h1><p className="mt-5 leading-8 text-[var(--muted)]">للاستفسارات العامة والتعاون، يمكنك مراسلتي عبر البريد الإلكتروني.</p><a className="btn btn-dark mt-7" href="mailto:mohandmsk888@gmail.com">mohandmsk888@gmail.com</a><p className="mt-8 text-sm text-[var(--muted)]">نموذج التواصل سيتم تفعيله بعد إعداد خدمة إرسال آمنة.</p><Link href="/" className="mt-5 inline-block text-sm underline">الرئيسية</Link></main>}
