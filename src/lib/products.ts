@@ -20,6 +20,22 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
   const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
   return result.rows.map((row:any)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
+export async function listAdminProducts(): Promise<Array<{slug:string;title:string;status:string;brand_slug:string}>> {
+ const db=getPool();if(!db)return [];
+ const result=await db.query(`SELECT p.slug,p.title,p.status,b.slug AS brand_slug FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
+ return result.rows;
+}
+
+export async function createDraftProduct(input:{title:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;amazonUrl:string;images:string[]}) {
+ const db=getPool();
+ if(!db) throw new Error("DATABASE_URL is not configured");
+ await db.query(
+  `INSERT INTO products (slug,brand_id,product_type,title,short_description,image_urls,amazon_url,status)
+   SELECT $1,id,$2,$3,$4,$5::jsonb,$6,'draft' FROM brands WHERE slug=$7`,
+  [input.slug,input.productType,input.title,input.description,JSON.stringify(input.images),input.amazonUrl,input.brand]
+ );
+}
+
 export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|null> {
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
