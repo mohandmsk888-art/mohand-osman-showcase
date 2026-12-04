@@ -69,8 +69,9 @@ export async function updateProductAction(formData: FormData) {
 
 export async function createProductAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
-  const title = String(formData.get("title") || "").trim();
+  const titleInput = String(formData.get("title") || "").trim();
   const titleEn = String(formData.get("title_en") || "").trim();
+  const title = titleInput || titleEn;
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
   const brandValue = String(formData.get("brand") || "");
   if (brandValue !== "teeloom" && brandValue !== "mohand-osman") redirect("/admin?error=validation");
@@ -81,7 +82,7 @@ export async function createProductAction(formData: FormData) {
   const amazonUrlRaw = String(formData.get("amazon_url") || "").trim();
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
-  if (!title || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !amazonUrl || images.some(x => !/^https:\/\//i.test(x))) {
+  if ((!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images });
