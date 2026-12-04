@@ -36,9 +36,13 @@ Never commit `.env.local`, real credentials, password hashes, or production secr
 - Publishing requires an approved Amazon destination and at least one HTTPS image.
 - There is no public registration or customer account system.
 
-## Amazon links
+## Amazon links and Associates
 
-Use verified product URLs only. External Amazon links must open in a new tab with `rel="nofollow sponsored noopener"`. Do not publish demo links.
+- Use verified product URLs only. External Amazon links open in a new tab with `rel="nofollow sponsored noopener"`.
+- `AMAZON_ASSOCIATES_TAG` is optional and should remain empty until an Amazon Associates account is approved and its marketplace-specific tracking ID is issued.
+- When configured, the app adds the tracking tag to validated Amazon product links automatically; existing query parameters are preserved.
+- The Amazon disclaimer page switches to the Associates disclosure only when a tag is configured. Review Amazon's current program policies and required wording for the relevant marketplace before enabling it.
+- Product images must not be scraped or hotlinked from arbitrary Amazon pages. Use images and product data only through methods permitted by Amazon's current Associates policies and APIs.
 
 ## Validation
 
