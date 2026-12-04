@@ -1,0 +1,27 @@
+import { Pool } from "pg";
+
+export type ShowcaseProduct = {
+  slug: string; title: string; short_description: string; product_type: "tshirt"|"book";
+  image_urls: string[]; amazon_url: string|null; category: string; featured: boolean;
+  brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null;
+};
+let pool: Pool | undefined;
+function getPool() {
+  if (!process.env.DATABASE_URL) return null;
+  if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
+  return pool;
+}
+const fields = `p.slug,p.title,p.short_description,p.product_type,p.image_urls,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description`;
+export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman", featuredOnly=false): Promise<ShowcaseProduct[]> {
+  const db=getPool(); if(!db) return [];
+  const where=["p.status='published'"]; const values: string[]=[];
+  if(brandSlug){values.push(brandSlug);where.push(`b.slug=$${values.length}`);}
+  if(featuredOnly)where.push("p.featured=true");
+  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
+  return result.rows.map((row:any)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
+}
+export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|null> {
+ const db=getPool();if(!db)return null;
+ const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
+ if(!result.rows[0])return null;const row=result.rows[0];return {...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]};
+}
