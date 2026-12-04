@@ -53,7 +53,7 @@ export async function updateProductAction(formData: FormData) {
   const amazonUrlRaw = String(formData.get("amazon_url") || "").trim();
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || (!amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
