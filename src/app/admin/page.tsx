@@ -1,0 +1,39 @@
+import { redirect } from "next/navigation";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { listAdminProducts } from "@/lib/products";
+import { createProductAction, logoutAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "إدارة المنتجات" };
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; error?: string }> }) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const [products, params] = await Promise.all([listAdminProducts(), searchParams]);
+  return <main className="container section">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div><p className="kicker">PRIVATE WORKSPACE</p><h1 className="title mt-3">إدارة المنتجات</h1><p className="mt-2 text-sm text-[var(--muted)]">أضف منتجات جديدة كمسودات، ثم راجع بياناتها قبل نشرها.</p></div>
+      <form action={logoutAction}><button className="btn btn-outline" type="submit">تسجيل الخروج</button></form>
+    </div>
+    {params.created ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">تم إنشاء المنتج كمسودة بنجاح.</p> : null}
+    {params.error ? <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">تحقق من الحقول: الاسم والرابط المختصر ورابط Amazon HTTPS وروابط الصور HTTPS مطلوبة.</p> : null}
+    <section className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
+      <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
+        <h2 className="text-xl font-black">المنتجات الحالية ({products.length})</h2>
+        <div className="mt-5 space-y-3">{products.length ? products.map(p => <article key={p.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface)] p-4"><div><h3 className="font-bold">{p.title}</h3><p className="mt-1 text-xs text-[var(--muted)]" dir="ltr">{p.slug} · {p.brand_slug}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs">{p.status === "published" ? "منشور" : "مسودة"}</span></article>) : <p className="text-sm text-[var(--muted)]">لا توجد منتجات بعد.</p>}</div>
+      </div>
+      <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
+        <h2 className="text-xl font-black">إضافة منتج جديد</h2>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">سيُحفظ المنتج كمسودة دائماً في هذه المرحلة، ولن يظهر للزوار تلقائياً.</p>
+        <form action={createProductAction} className="mt-5 space-y-4">
+          <label className="block text-sm font-bold">اسم المنتج<input name="title" required maxLength={180} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">الرابط المختصر (بالإنجليزية)<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-new-product" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">العلامة<select name="brand" required className="mt-2 w-full rounded-xl border border-[var(--line)] p-3"><option value="teeloom">TeeLoom – تيشيرت</option><option value="mohand-osman">Mohand Osman – كتاب</option></select></label>
+          <label className="block text-sm font-bold">نبذة قصيرة<textarea name="description" maxLength={600} rows={3} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">رابط المنتج على Amazon<input name="amazon_url" type="url" required placeholder="https://www.amazon.com/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">روابط الصور (رابط HTTPS في كل سطر)<textarea name="image_urls" required rows={3} dir="ltr" placeholder="https://..." className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <button className="btn btn-dark w-full" type="submit">حفظ كمسودة</button>
+        </form>
+      </div>
+    </section>
+  </main>;
+}
