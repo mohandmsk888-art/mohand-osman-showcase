@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { listAdminProducts } from "@/lib/products";
 import { changeProductStatusAction, createProductAction, logoutAction } from "./actions";
+import { ImageUploadField } from "@/components/image-upload-field";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "إدارة المنتجات" };
@@ -30,7 +31,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <label className="block text-sm font-bold">العلامة<select name="brand" required className="mt-2 w-full rounded-xl border border-[var(--line)] p-3"><option value="teeloom">TeeLoom – تيشيرت</option><option value="mohand-osman">Mohand Osman – كتاب</option></select></label>
           <label className="block text-sm font-bold">نبذة قصيرة<textarea name="description" maxLength={600} rows={3} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
           <label className="block text-sm font-bold">رابط المنتج على Amazon<input name="amazon_url" type="url" required placeholder="https://www.amazon.com/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
-          <label className="block text-sm font-bold">روابط الصور (رابط HTTPS في كل سطر)<textarea name="image_urls" required rows={3} dir="ltr" placeholder="https://..." className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <div className="block text-sm font-bold">صور المنتج <ImageUploadField /></div>
           <button className="btn btn-dark w-full" type="submit">حفظ كمسودة</button>
         </form>
       </div>
