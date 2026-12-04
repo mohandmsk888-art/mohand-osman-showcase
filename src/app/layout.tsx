@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
  return {
   title: { default: en ? "Mohand Osman | A world of designs and words" : "Mohand Osman | عالم من التصاميم والكلمات", template: "%s | Mohand Osman" },
   description: en ? "Discover TeeLoom designs and Mohand Osman books." : "اكتشف تصاميم TeeLoom وكتب Mohand Osman.",
-  metadataBase: new URL("https://example.com"),
+  metadataBase: new URL("https://mohand-osman-showcase.vercel.app"),
   openGraph: { type: "website", locale: en ? "en_US" : "ar_AR", title: "Mohand Osman", description: en ? "A world of designs and words" : "عالم من التصاميم والكلمات" },
   robots: { index: true, follow: true }
  };
@@ -27,6 +27,7 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
     </nav>
     <div className="flex shrink-0 items-center gap-2"><LanguageSwitcher locale={locale}/><Link href="/newsletter" className="btn btn-dark !px-3 !py-2.5">{en ? "Newsletter" : "النشرة البريدية"}</Link></div>
    </div>
+   <nav aria-label={en ? "Mobile navigation" : "التنقل عبر الهاتف"} className="container flex flex-wrap justify-center gap-x-5 gap-y-3 pb-4 text-xs md:hidden"><Link className="nav-link" href="/">{en?"Home":"الرئيسية"}</Link><Link className="nav-link" href="/tshirts">TeeLoom</Link><Link className="nav-link" href="/books">{en?"Books":"الكتب"}</Link><Link className="nav-link" href="/about">{en?"About":"عنّي"}</Link><Link className="nav-link" href="/contact">{en?"Contact":"تواصل"}</Link></nav>
   </header>
   {children}
   <footer className="mt-12 border-t border-[var(--line)] bg-white">
