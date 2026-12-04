@@ -25,3 +25,10 @@ export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
  if(!result.rows[0])return null;const row=result.rows[0];return {...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]};
 }
+
+export function verifiedAmazonUrl(value:string|null):string|null {
+ if(!value)return null;
+ try {const url=new URL(value);if(url.protocol!=="https:")return null;
+ const host=url.hostname.toLowerCase();if(host!=="amazon.com"&&!host.endsWith(".amazon.com")&&host!=="amazon.co.uk"&&!host.endsWith(".amazon.co.uk")&&host!=="amazon.eg"&&!host.endsWith(".amazon.eg")&&host!=="amazon.sa"&&!host.endsWith(".amazon.sa")&&host!=="amazon.ae"&&!host.endsWith(".amazon.ae"))return null;
+ return url.toString();}catch{return null;}
+}
