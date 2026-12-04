@@ -26,6 +26,7 @@
     "eslint-config-next": "^15.5.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.0",
-    "@types/pg": "^8.15.5"
+    "@types/pg": "^8.15.5",
+    "@next/eslint-plugin-next": "^15.5.0"
   }
 }
