@@ -57,8 +57,16 @@ export async function POST(request: NextRequest) {
     }));
     const base = endpoint.replace(/\/$/, "");
     return NextResponse.json({ url: `${base}/showcase-images/${key}` });
-  } catch {
-    return NextResponse.json({ error: "تعذر رفع الصورة إلى التخزين." }, { status: 502 });
+  } catch (error) {
+    const cause = error as { name?: string; message?: string; Code?: string; code?: string; $metadata?: { httpStatusCode?: number; requestId?: string } };
+    const code = cause.Code || cause.code || cause.name || "StorageError";
+    console.error("Neon object storage upload failed", {
+      code,
+      message: cause.message || "No error message",
+      httpStatusCode: cause.$metadata?.httpStatusCode,
+      requestId: cause.$metadata?.requestId,
+    });
+    return NextResponse.json({ error: "تعذر رفع الصورة إلى التخزين (" + code + ")." }, { status: 502 });
   } finally {
     client.destroy();
   }
