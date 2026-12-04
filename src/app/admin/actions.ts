@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/lib/admin-auth";
-import { createDraftProduct, setProductStatus, verifiedAmazonUrl } from "@/lib/products";
+import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 
 export async function loginAction(formData: FormData) {
@@ -38,6 +38,30 @@ export async function changeProductStatusAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
+  redirect("/admin?updated=1");
+}
+
+
+export async function updateProductAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const slug = String(formData.get("slug") || "").trim().toLowerCase();
+  const title = String(formData.get("title") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const amazonUrl = verifiedAmazonUrl(String(formData.get("amazon_url") || "").trim());
+  const images = String(formData.get("image_urls") || "").split("\\n").map(x => x.trim()).filter(Boolean);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !title || title.length > 180 || description.length > 600 || !amazonUrl || images.length === 0 || images.some(x => !/^https:\\/\\//i.test(x))) {
+    redirect("/admin?error=validation");
+  }
+  try {
+    await updateProductDetails({ slug, title, description, amazonUrl, images });
+  } catch {
+    redirect("/admin?error=update");
+  }
+  revalidatePath("/admin");
+  revalidatePath("/tshirts");
+  revalidatePath("/books");
+  revalidatePath(`/tshirts/${slug}`);
+  revalidatePath(`/books/${slug}`);
   redirect("/admin?updated=1");
 }
 
