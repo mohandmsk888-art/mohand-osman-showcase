@@ -1,2 +1,2 @@
-import Link from "next/link";
-export default function NotFound(){return <main className="container section text-center"><p className="kicker">404 / PAGE NOT FOUND</p><h1 className="title mt-4">هذه الصفحة غير موجودة</h1><p className="mt-4 text-[var(--muted)]">ربما تغير الرابط أو لم تعد الصفحة متاحة.</p><Link href="/" className="btn btn-dark mt-7">العودة للرئيسية</Link></main>}
+import Link from "next/link";import {getLocale} from "@/lib/locale";
+export default async function NotFound(){const en=(await getLocale())==="en";return <main className="container section text-center"><p className="kicker">404 / PAGE NOT FOUND</p><h1 className="title mt-4">{en?"This page could not be found":"هذه الصفحة غير موجودة"}</h1><p className="mt-4 text-[var(--muted)]">{en?"The link may have changed or the page may no longer be available.":"ربما تغير الرابط أو لم تعد الصفحة متاحة."}</p><Link href="/" className="btn btn-dark mt-7">{en?"Back to home":"العودة للرئيسية"}</Link></main>}
