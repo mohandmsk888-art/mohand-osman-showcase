@@ -26,7 +26,7 @@ export async function listAdminProducts(): Promise<Array<{slug:string;title:stri
  return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
 
-export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string;images:string[]}) {
+export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[]}) {
  const db=getPool();
  if(!db) throw new Error("DATABASE_URL is not configured");
  await db.query(
@@ -37,7 +37,7 @@ export async function createDraftProduct(input:{title:string;titleEn:string;slug
 }
 
 
-export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string;images:string[]}) {
+export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[]}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
  const result=await db.query(
   "UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,updated_at=now() WHERE slug=$7 RETURNING id",
