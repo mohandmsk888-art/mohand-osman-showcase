@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 
 export type ShowcaseProduct = {
-  slug: string; title: string; short_description: string; product_type: "tshirt"|"book";
+  slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
   image_urls: string[]; amazon_url: string|null; category: string; featured: boolean;
   brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null;
 };
@@ -11,7 +11,7 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const fields = `p.slug,p.title,p.short_description,p.product_type,p.image_urls,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description`;
+const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description`;
 export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman", featuredOnly=false): Promise<ShowcaseProduct[]> {
   const db=getPool(); if(!db) return [];
   const where=["p.status='published'"]; const values: string[]=[];
@@ -22,26 +22,26 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
 }
 export async function listAdminProducts(): Promise<Array<{slug:string;title:string;status:string;brand_slug:string;short_description:string;amazon_url:string|null;image_urls:string[]}>> {
  const db=getPool();if(!db)return [];
- const result=await db.query(`SELECT p.slug,p.title,p.status,b.slug AS brand_slug,p.short_description,p.amazon_url,p.image_urls FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
+ const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
  return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
 }
 
-export async function createDraftProduct(input:{title:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;amazonUrl:string;images:string[]}) {
+export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string;images:string[]}) {
  const db=getPool();
  if(!db) throw new Error("DATABASE_URL is not configured");
  await db.query(
-  `INSERT INTO products (slug,brand_id,product_type,title,short_description,image_urls,amazon_url,status)
-   SELECT $1,id,$2,$3,$4,$5::jsonb,$6,'draft' FROM brands WHERE slug=$7`,
-  [input.slug,input.productType,input.title,input.description,JSON.stringify(input.images),input.amazonUrl,input.brand]
+  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,status)
+   SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,'draft' FROM brands WHERE slug=$9`,
+  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,input.brand]
  );
 }
 
 
-export async function updateProductDetails(input:{slug:string;title:string;description:string;amazonUrl:string;images:string[]}) {
+export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string;images:string[]}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
  const result=await db.query(
-  "UPDATE products SET title=$1,short_description=$2,amazon_url=$3,image_urls=$4::jsonb,updated_at=now() WHERE slug=$5 RETURNING id",
-  [input.title,input.description,input.amazonUrl,JSON.stringify(input.images),input.slug]
+  "UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,updated_at=now() WHERE slug=$7 RETURNING id",
+  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug]
  );
  if(!result.rowCount)throw new Error("Product not found");
 }
