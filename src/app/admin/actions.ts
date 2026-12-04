@@ -46,14 +46,16 @@ export async function updateProductAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
   const title = String(formData.get("title") || "").trim();
+  const titleEn = String(formData.get("title_en") || "").trim();
   const description = String(formData.get("description") || "").trim();
+  const descriptionEn = String(formData.get("description_en") || "").trim();
   const amazonUrl = verifiedAmazonUrl(String(formData.get("amazon_url") || "").trim());
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !title || title.length > 180 || description.length > 600 || !amazonUrl || images.length === 0 || images.some(x => !/^https:\/\//i.test(x))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !title || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !amazonUrl || images.length === 0 || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
-    await updateProductDetails({ slug, title, description, amazonUrl, images });
+    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images });
   } catch {
     redirect("/admin?error=update");
   }
@@ -68,19 +70,21 @@ export async function updateProductAction(formData: FormData) {
 export async function createProductAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const title = String(formData.get("title") || "").trim();
+  const titleEn = String(formData.get("title_en") || "").trim();
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
   const brandValue = String(formData.get("brand") || "");
   if (brandValue !== "teeloom" && brandValue !== "mohand-osman") redirect("/admin?error=validation");
   const brand = brandValue;
   const productType = brand === "teeloom" ? "tshirt" : "book";
   const description = String(formData.get("description") || "").trim();
+  const descriptionEn = String(formData.get("description_en") || "").trim();
   const amazonUrlRaw = String(formData.get("amazon_url") || "").trim();
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
-  if (!title || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !amazonUrl || images.some(x => !/^https:\/\//i.test(x))) {
+  if (!title || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !amazonUrl || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
-  await createDraftProduct({ title, slug, brand, productType, description, amazonUrl, images });
+  await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images });
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
