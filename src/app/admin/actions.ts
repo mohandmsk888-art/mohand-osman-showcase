@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/lib/admin-auth";
-import { createDraftProduct, verifiedAmazonUrl } from "@/lib/products";
+import { createDraftProduct, setProductStatus, verifiedAmazonUrl } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 
 export async function loginAction(formData: FormData) {
@@ -23,6 +23,22 @@ export async function loginAction(formData: FormData) {
 export async function logoutAction() {
   await clearAdminSession();
   redirect("/admin/login");
+}
+
+export async function changeProductStatusAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const slug = String(formData.get("slug") || "");
+  const status = String(formData.get("status") || "");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (status !== "draft" && status !== "published")) redirect("/admin?error=status");
+  try {
+    await setProductStatus(slug, status);
+  } catch {
+    redirect("/admin?error=publish");
+  }
+  revalidatePath("/admin");
+  revalidatePath("/tshirts");
+  revalidatePath("/books");
+  redirect("/admin?updated=1");
 }
 
 export async function createProductAction(formData: FormData) {
