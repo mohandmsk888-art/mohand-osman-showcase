@@ -27,9 +27,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">سيُحفظ المنتج كمسودة دائماً في هذه المرحلة، ولن يظهر للزوار تلقائياً.</p>
         <form action={createProductAction} className="mt-5 space-y-4">
           <label className="block text-sm font-bold">اسم المنتج بالعربية<input name="title" required maxLength={180} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">Product title in English<input name="title_en" maxLength={180} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
           <label className="block text-sm font-bold">الرابط المختصر (بالإنجليزية)<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-new-product" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
           <label className="block text-sm font-bold">العلامة<select name="brand" required className="mt-2 w-full rounded-xl border border-[var(--line)] p-3"><option value="teeloom">TeeLoom – تيشيرت</option><option value="mohand-osman">Mohand Osman – كتاب</option></select></label>
           <label className="block text-sm font-bold">نبذة قصيرة بالعربية<textarea name="description" maxLength={600} rows={3} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+          <label className="block text-sm font-bold">Description in English<textarea name="description_en" maxLength={600} rows={3} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
           <label className="block text-sm font-bold">رابط المنتج على Amazon<input name="amazon_url" type="url" required placeholder="https://www.amazon.com/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
           <div className="block text-sm font-bold">صور المنتج <ImageUploadField /></div>
           <button className="btn btn-dark w-full" type="submit">حفظ كمسودة</button>
