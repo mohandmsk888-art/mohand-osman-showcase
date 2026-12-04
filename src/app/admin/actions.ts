@@ -45,13 +45,15 @@ export async function changeProductStatusAction(formData: FormData) {
 export async function updateProductAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
-  const title = String(formData.get("title") || "").trim();
+  const titleInput = String(formData.get("title") || "").trim();
   const titleEn = String(formData.get("title_en") || "").trim();
+  const title = titleInput || titleEn;
   const description = String(formData.get("description") || "").trim();
   const descriptionEn = String(formData.get("description_en") || "").trim();
-  const amazonUrl = verifiedAmazonUrl(String(formData.get("amazon_url") || "").trim());
+  const amazonUrlRaw = String(formData.get("amazon_url") || "").trim();
+  const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !title || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !amazonUrl || images.length === 0 || images.some(x => !/^https:\/\//i.test(x))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
