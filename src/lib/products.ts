@@ -36,6 +36,19 @@ export async function createDraftProduct(input:{title:string;slug:string;brand:"
  );
 }
 
+export async function setProductStatus(slug:string,status:"draft"|"published") {
+ const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
+ if(status==="published"){
+  const check=await db.query("SELECT amazon_url,image_urls FROM products WHERE slug=$1 LIMIT 1",[slug]);
+  const product=check.rows[0];
+  const images=Array.isArray(product?.image_urls)?product.image_urls:[];
+  if(!product || !verifiedAmazonUrl(product.amazon_url) || images.length===0 || images.some((url:string)=>typeof url!=="string" || !url.startsWith("https://"))) {
+   throw new Error("Product needs a valid Amazon URL and at least one HTTPS image before publishing");
+  }
+ }
+ await db.query("UPDATE products SET status=$1,updated_at=now() WHERE slug=$2",[status,slug]);
+}
+
 export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|null> {
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
