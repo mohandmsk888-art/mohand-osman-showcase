@@ -6,7 +6,7 @@ import { changeProductStatusAction, createProductAction, logoutAction } from "./
 export const dynamic = "force-dynamic";
 export const metadata = { title: "إدارة المنتجات" };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; error?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string }> }) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const [products, params] = await Promise.all([listAdminProducts(), searchParams]);
   return <main className="container section">
