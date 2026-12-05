@@ -1,4 +1,5 @@
 import type { ProductSeoMetadata } from "@/lib/products";
+import { headers } from "next/headers";
 
 const MODEL = "nvidia/nemotron-3.5-lightning-free";
 
@@ -24,7 +25,8 @@ function cleanKeywords(value: unknown): string[] {
 }
 
 export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMetadata> {
-  const token = process.env.VERCEL_OIDC_TOKEN;
+  const requestHeaders = await headers();
+  const token = process.env.AI_GATEWAY_API_KEY || requestHeaders.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
   if (!token) throw new Error("لم يتوفر اتصال Vercel الآمن بالذكاء الاصطناعي. تحقق من إعداد OIDC في Vercel ثم أعد المحاولة.");
 
   const prompt = `You are an expert international ecommerce SEO editor. Create accurate, search-friendly metadata for this product for Arabic-speaking and English-speaking shoppers in Egypt, the Gulf, the US, Canada, the UK and Europe.
