@@ -9,6 +9,24 @@ import { normalizeTshirtColors } from "@/lib/tshirt-colors";
 import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
 
+async function generateAndSaveProductSeo(slug: string) {
+  const product = await getAdminProduct(slug);
+  if (!product) throw new Error("Product not found");
+  const seo = await generateProductSeo({
+    slug: product.slug,
+    title: product.title,
+    title_en: product.title_en,
+    description: product.short_description,
+    description_en: product.short_description_en,
+    category: product.category,
+    product_type: product.product_type,
+    brand_slug: product.brand_slug,
+    keywords: product.keywords,
+  });
+  await saveProductSeo(slug, seo);
+}
+
+
 export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
@@ -41,7 +59,7 @@ export async function changeProductStatusAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
-  redirect("/admin?updated=1");
+  redirect(seoWarning ? "/admin?updated=1&seoWarning=1" : "/admin?updated=1&seoAuto=1");
 }
 
 
@@ -66,6 +84,8 @@ export async function updateProductAction(formData: FormData) {
   } catch {
     redirect("/admin?error=update");
   }
+  let seoWarning = false;
+  try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
@@ -103,10 +123,12 @@ export async function createProductAction(formData: FormData) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     redirect(code === "23505" ? "/admin?error=duplicate" : "/admin?error=save");
   }
+  let seoWarning = false;
+  try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
-  redirect("/admin?created=1");
+  redirect(seoWarning ? "/admin?created=1&seoWarning=1" : "/admin?created=1&seoAuto=1");
 }
 
 
