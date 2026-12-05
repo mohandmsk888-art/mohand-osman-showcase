@@ -125,7 +125,7 @@ English title: ${input.title_en || ""}
 Arabic description: ${input.description}
 English description: ${input.description_en || ""}
 Category: ${input.category}
-Existing keywords: ${input.keywords.join(", ")}
+Do not use any previously saved keywords. Ignore accidental keyboard tests, random letter strings, placeholders, and text that is not a meaningful product fact. Derive every keyword only from the product title, category, and cleaned descriptions.
 
 Return only JSON in this shape:
 {"ar":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"en":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"suggestedSlug":"short-english-slug"}`;
