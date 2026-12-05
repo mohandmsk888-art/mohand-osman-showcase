@@ -114,9 +114,9 @@ export async function generateProductSeoAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?seoError=invalid");
+  const product = await getAdminProduct(slug);
+  if (!product) redirect("/admin?seoError=notfound");
   try {
-    const product = await getAdminProduct(slug);
-    if (!product) redirect("/admin?seoError=notfound");
     const seo = await generateProductSeo({
       slug: product.slug,
       title: product.title,
