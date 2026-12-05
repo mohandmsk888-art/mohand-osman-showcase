@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { normalizeTshirtColors, type TshirtColorId } from "@/lib/tshirt-colors";
 
-export type TshirtAudience = "women" | "children" | "everyone";
+export type TshirtAudience = "men" | "women" | "children" | "everyone";
 
 export type ShowcaseProduct = {
   slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
@@ -89,7 +89,7 @@ export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|
 }
 
 export function normalizeTshirtAudience(value: unknown): TshirtAudience {
- return value === "women" || value === "children" ? value : "everyone";
+ return value === "men" || value === "women" || value === "children" ? value : "everyone";
 }
 
 export function verifiedAmazonUrl(value:string|null):string|null {
