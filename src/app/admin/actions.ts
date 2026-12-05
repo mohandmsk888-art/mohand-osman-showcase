@@ -6,7 +6,7 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl, deleteProduct } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
-import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, saveProductSeo } from "@/lib/products";
+import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
 
 async function generateAndSaveProductSeo(slug: string) {
@@ -217,4 +217,37 @@ export async function generateSeoForPublishedProductsAction() {
   }
   if (failure) redirect("/admin?seoBatchError=" + encodeURIComponent(failure.slice(0, 180)) + "&completed=" + completed + "&failed=" + failedSlug);
   redirect("/admin?seoBatchDone=" + completed);
+}
+
+
+export async function regenerateSeoForAllBooksAction() {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const books = await listAllBooksForSeo();
+  let completed = 0;
+  let failed = 0;
+  const failedSlugs: string[] = [];
+  for (const book of books) {
+    try {
+      const seo = await generateProductSeo({
+        slug: book.slug,
+        title: book.title,
+        title_en: book.title_en,
+        description: book.description,
+        description_en: book.description_en,
+        category: book.category,
+        product_type: "book",
+        brand_slug: book.brand_slug,
+        keywords: [],
+      });
+      await saveProductSeo(book.slug, seo);
+      completed += 1;
+    } catch {
+      failed += 1;
+      if (failedSlugs.length < 5) failedSlugs.push(book.slug);
+    }
+  }
+  revalidatePath("/admin");
+  revalidatePath("/books");
+  for (const book of books) revalidatePath("/books/" + book.slug);
+  redirect("/admin?booksSeoDone=" + completed + "&booksSeoFailed=" + failed + "&booksSeoFailedSlugs=" + encodeURIComponent(failedSlugs.join(",")));
 }
