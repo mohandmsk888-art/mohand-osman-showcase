@@ -15,7 +15,7 @@ type SeoInput = {
 };
 
 function cleanString(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().replace(/\\s+/g, " ").slice(0, max) : "";
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 }
 
 function cleanKeywords(value: unknown): string[] {
@@ -24,7 +24,7 @@ function cleanKeywords(value: unknown): string[] {
 }
 
 function words(value: string): string[] {
-  return value.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) || [];
+  return value.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
 }
 
 function uniqueTerms(values: string[]): string[] {
@@ -38,7 +38,6 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
   const enDescription = cleanString(input.description_en, 190);
   const categoryAr = cleanString(input.category, 60);
   const productAr = input.product_type === "book" ? "كتاب" : "تيشيرت";
-  const productEn = input.product_type === "book" ? "book" : "T-shirt";
   const arKeywords = cleanKeywords([
     ...input.keywords,
     arTitle,
@@ -74,7 +73,7 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
 }
 
 function parseModelResult(raw: string, input: SeoInput): ProductSeoMetadata | null {
-  const normalized = raw.replace(/^\u0060\u0060\u0060(?:json)?\\s*/i, "").replace(/\\s*\u0060\u0060\u0060$/, "").trim();
+  const normalized = raw.replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, "").trim();
   const parsed = JSON.parse(normalized) as Record<string, unknown>;
   const ar = parsed.ar && typeof parsed.ar === "object" ? parsed.ar as Record<string, unknown> : {};
   const en = parsed.en && typeof parsed.en === "object" ? parsed.en as Record<string, unknown> : {};
