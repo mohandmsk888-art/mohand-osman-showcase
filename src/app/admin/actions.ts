@@ -93,7 +93,12 @@ export async function createProductAction(formData: FormData) {
   if ((!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
-  await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
+  try {
+    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+    redirect(code === "23505" ? "/admin?error=duplicate" : "/admin?error=save");
+  }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
