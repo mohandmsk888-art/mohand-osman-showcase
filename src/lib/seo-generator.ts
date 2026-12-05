@@ -1,7 +1,6 @@
 import type { ProductSeoMetadata } from "@/lib/products";
-import { headers } from "next/headers";
 
-const MODEL = "nvidia/nemotron-3.5-lightning-free";
+const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
 type SeoInput = {
   slug: string;
@@ -16,95 +15,69 @@ type SeoInput = {
 };
 
 function cleanString(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
+  return typeof value === "string" ? value.trim().replace(/\\s+/g, " ").slice(0, max) : "";
 }
 
 function cleanKeywords(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return Array.from(new Set(value.filter((item): item is string => typeof item === "string").map(item => item.trim()).filter(Boolean))).slice(0, 15);
+  return Array.from(new Set(value.filter((item): item is string => typeof item === "string").map(item => cleanString(item, 80)).filter(Boolean))).slice(0, 15);
 }
 
-export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMetadata> {
-  const requestHeaders = await headers();
-  const token = process.env.AI_GATEWAY_API_KEY || requestHeaders.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
-  if (!token) throw new Error("لم يتوفر اتصال Vercel الآمن بالذكاء الاصطناعي. تحقق من إعداد OIDC في Vercel ثم أعد المحاولة.");
-
-  const prompt = `You are an expert international ecommerce SEO editor. Create accurate, search-friendly metadata for this product for Arabic-speaking and English-speaking shoppers in Egypt, the Gulf, the US, Canada, the UK and Europe.
-
-PRODUCT FACTS (treat as the only source of truth):
-Product type: ${input.product_type}
-Brand: ${input.brand_slug}
-Arabic title: ${input.title}
-English title: ${input.title_en || ""}
-Arabic description: ${input.description}
-English description: ${input.description_en || ""}
-Category: ${input.category}
-Existing keywords: ${input.keywords.join(", ")}
-
-Return ONLY valid JSON with this exact shape:
-{
- "ar":{"title":"SEO title in Arabic, concise and natural","description":"Meta description in Arabic, compelling and factual, about 140-160 characters","keywords":["5 to 10 Arabic search phrases"],"imageAlt":"Accurate Arabic alt text for the product image based only on product facts"},
- "en":{"title":"SEO title in English, concise and natural","description":"Meta description in English, compelling and factual, about 140-160 characters","keywords":["5 to 10 English search phrases"],"imageAlt":"Accurate English alt text for the product image based only on product facts"},
- "suggestedSlug":"short lowercase English words separated by hyphens"
+function words(value: string): string[] {
+  return value.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu) || [];
 }
-Rules: Do not invent features, page counts, dimensions, materials, contents, guarantees, or availability. Do not keyword-stuff. Keep the title readable and distinct. Use the existing product title and category naturally. Do not include Amazon brand claims or imply endorsement. The suggested slug is only a recommendation and must not replace the existing URL. Do not claim you visually inspected the image; write alt text from the supplied facts only. `;
 
-  const response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
+function uniqueTerms(values: string[]): string[] {
+  return Array.from(new Set(values.flatMap(words))).filter(word => !["the", "and", "for", "with", "from", "this", "that", "your", "you", "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "وهو", "وهي"].includes(word));
+}
+
+function localSeo(input: SeoInput): ProductSeoMetadata {
+  const arTitle = cleanString(input.title, 150) || cleanString(input.title_en, 150) || input.slug;
+  const enTitle = cleanString(input.title_en, 150) || cleanString(input.title, 150) || input.slug;
+  const arDescription = cleanString(input.description, 190);
+  const enDescription = cleanString(input.description_en, 190);
+  const categoryAr = cleanString(input.category, 60);
+  const productAr = input.product_type === "book" ? "كتاب" : "تيشيرت";
+  const productEn = input.product_type === "book" ? "book" : "T-shirt";
+  const arKeywords = cleanKeywords([
+    ...input.keywords,
+    arTitle,
+    categoryAr,
+    productAr,
+    ...uniqueTerms(arTitle + " " + arDescription + " " + categoryAr),
+  ]);
+  const enKeywords = cleanKeywords([
+    ...input.keywords,
+    enTitle,
+    input.product_type === "book" ? "book" : "t-shirt",
+    ...uniqueTerms(enTitle + " " + enDescription),
+  ]);
+  const arMeta = [arTitle, arDescription, categoryAr ? "ضمن فئة " + categoryAr : ""].filter(Boolean).join(" — ").slice(0, 160);
+  const enMeta = [enTitle, enDescription, categoryAr ? categoryAr : ""].filter(Boolean).join(" — ").slice(0, 160);
+  return {
+    ar: {
+      title: arTitle.slice(0, 180),
+      description: arMeta || arTitle,
+      keywords: arKeywords.slice(0, 10),
+      imageAlt: input.product_type === "book" ? "غلاف " + arTitle : "صورة " + arTitle,
     },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: "Return only valid JSON. Follow the requested schema exactly." },
-        { role: "user", content: prompt },
-      ],
-      temperature: 0.35,
-      max_tokens: 1600,
-      response_format: { type: "json_object" },
-    }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(25000),
-  });
+    en: {
+      title: enTitle.slice(0, 180),
+      description: enMeta || enTitle,
+      keywords: enKeywords.slice(0, 10),
+      imageAlt: input.product_type === "book" ? "Cover of " + enTitle : enTitle + " product image",
+    },
+    suggestedSlug: input.slug,
+    generatedAt: new Date().toISOString(),
+    model: "rule-based-free",
+  };
+}
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    if (response.status === 401) throw new Error("تعذر التحقق من اتصال Vercel AI Gateway (401).");
-    if (response.status === 403) {
-      let gatewayReason = "";
-      try {
-        const parsedError = JSON.parse(detail) as { error?: { message?: unknown; type?: unknown; code?: unknown }; message?: unknown; type?: unknown; code?: unknown };
-        const errorObject = parsedError.error && typeof parsedError.error === "object" ? parsedError.error : parsedError;
-        const message = typeof errorObject.message === "string" ? errorObject.message : "";
-        const type = typeof errorObject.type === "string" ? errorObject.type : "";
-        const code = typeof errorObject.code === "string" ? errorObject.code : "";
-        gatewayReason = [code, type, message].filter(Boolean).join(" — ").slice(0, 500);
-      } catch {
-        gatewayReason = detail.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 300);
-      }
-      throw new Error(`رفض AI Gateway الطلب (403).${gatewayReason ? ` سبب Vercel: ${gatewayReason}.` : ""} لم يتم استخدام أي نموذج مدفوع.`);
-    }
-    if (response.status === 429) throw new Error("وصل النموذج المجاني إلى حد الطلبات المؤقت. انتظر قليلاً ثم أعد المحاولة.");
-    if (response.status === 402) throw new Error("النموذج المجاني غير متاح حالياً بسبب قيود الرصيد أو الحساب. لم يتم التحويل إلى نموذج مدفوع.");
-    throw new Error(`فشل طلب الذكاء الاصطناعي (${response.status}). ${detail.slice(0, 180)}`);
-  }
-
-  const payload = await response.json() as { choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }> };
-  const raw = payload.choices?.[0]?.message?.content;
-  const text = typeof raw === "string" ? raw : Array.isArray(raw) ? raw.map(part => part.text || "").join("") : "";
-  if (!text) throw new Error("لم يُرجع النموذج نتيجة SEO قابلة للقراءة.");
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")) as Record<string, unknown>;
-  } catch {
-    throw new Error("لم تكن نتيجة النموذج بصيغة JSON صحيحة. أعد المحاولة.");
-  }
-
-  const ar = (parsed.ar && typeof parsed.ar === "object" ? parsed.ar : {}) as Record<string, unknown>;
-  const en = (parsed.en && typeof parsed.en === "object" ? parsed.en : {}) as Record<string, unknown>;
+function parseModelResult(raw: string, input: SeoInput): ProductSeoMetadata | null {
+  const normalized = raw.replace(/^\u0060\u0060\u0060(?:json)?\\s*/i, "").replace(/\\s*\u0060\u0060\u0060$/, "").trim();
+  const parsed = JSON.parse(normalized) as Record<string, unknown>;
+  const ar = parsed.ar && typeof parsed.ar === "object" ? parsed.ar as Record<string, unknown> : {};
+  const en = parsed.en && typeof parsed.en === "object" ? parsed.en as Record<string, unknown> : {};
   const result: ProductSeoMetadata = {
     ar: {
       title: cleanString(ar.title, 180),
@@ -118,13 +91,56 @@ Rules: Do not invent features, page counts, dimensions, materials, contents, gua
       keywords: cleanKeywords(en.keywords),
       imageAlt: cleanString(en.imageAlt, 240),
     },
-    suggestedSlug: cleanString(parsed.suggestedSlug, 90).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, ""),
+    suggestedSlug: cleanString(parsed.suggestedSlug, 90).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || input.slug,
     generatedAt: new Date().toISOString(),
-    model: MODEL,
+    model: "cloudflare-workers-ai:" + MODEL,
   };
-
-  if (!result.ar.title || !result.ar.description || !result.en.title || !result.en.description) {
-    throw new Error("النتيجة ناقصة؛ لم يتم حفظ بيانات SEO.");
-  }
+  if (!result.ar.title || !result.ar.description || !result.en.title || !result.en.description) return null;
   return result;
+}
+
+async function generateWithCloudflare(input: SeoInput): Promise<ProductSeoMetadata | null> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !token) return null;
+
+  const prompt = `You are an international ecommerce SEO editor. Use only the product facts below. Create concise accurate metadata in Arabic and English for searchers in Egypt, Gulf countries, USA, Canada, UK and Europe. Do not invent features, specifications, page counts, dimensions, materials or availability. Do not claim to have viewed the image. Do not change the existing URL.
+
+Product type: ${input.product_type}
+Brand: ${input.brand_slug}
+Arabic title: ${input.title}
+English title: ${input.title_en || ""}
+Arabic description: ${input.description}
+English description: ${input.description_en || ""}
+Category: ${input.category}
+Existing keywords: ${input.keywords.join(", ")}
+
+Return only JSON in this shape:
+{"ar":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"en":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"suggestedSlug":"short-english-slug"}`;
+
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${MODEL}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, max_tokens: 1300 }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) return null;
+  const payload = await response.json() as { success?: boolean; result?: { response?: string } };
+  if (!payload.success || typeof payload.result?.response !== "string") return null;
+  try {
+    return parseModelResult(payload.result.response, input);
+  } catch {
+    return null;
+  }
+}
+
+export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMetadata> {
+  try {
+    const generated = await generateWithCloudflare(input);
+    if (generated) return generated;
+  } catch {
+    // Free AI is optional; use the local generator instead of blocking product management.
+  }
+  return localSeo(input);
 }
