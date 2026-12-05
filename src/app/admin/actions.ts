@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/lib/admin-auth";
-import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl } from "@/lib/products";
+import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl, deleteProduct } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
 import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, saveProductSeo } from "@/lib/products";
@@ -131,6 +131,21 @@ export async function createProductAction(formData: FormData) {
   redirect(seoWarning ? "/admin?created=1&seoWarning=1" : "/admin?created=1&seoAuto=1");
 }
 
+
+export async function deleteProductAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const slug = String(formData.get("slug") || "").trim().toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=delete");
+  try {
+    await deleteProduct(slug);
+  } catch {
+    redirect("/admin?error=delete");
+  }
+  revalidatePath("/admin");
+  revalidatePath("/tshirts");
+  revalidatePath("/books");
+  redirect("/admin?deleted=1");
+}
 
 export async function generateProductSeoAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
