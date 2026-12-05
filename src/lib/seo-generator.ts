@@ -66,7 +66,7 @@ Rules: Do not invent features, page counts, dimensions, materials, contents, gua
       response_format: { type: "json_object" },
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(25000),
   });
 
   if (!response.ok) {
