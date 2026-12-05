@@ -14,7 +14,7 @@ export function TshirtMockup({
   colors?: string[];
   locale?: "ar" | "en";
   showOptions?: boolean;
-  audience?: "women" | "children" | "everyone";
+  audience?: "men" | "women" | "children" | "everyone";
 }) {
   const en = locale === "en";
   const available = normalizeTshirtColors(colors);
