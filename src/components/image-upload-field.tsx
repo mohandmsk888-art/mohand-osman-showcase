@@ -7,6 +7,7 @@ export function ImageUploadField({ initialUrls = [], locale = "ar" }: { initialU
   const [urls, setUrls] = useState<string[]>(initialUrls);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -36,11 +37,19 @@ export function ImageUploadField({ initialUrls = [], locale = "ar" }: { initialU
     <p className="mt-2 text-xs text-[var(--muted)]">{en ? "JPG, PNG, WebP or AVIF, up to 5 MB per image." : "JPG أو PNG أو WebP أو AVIF، حتى 5 ميجابايت للصورة."}</p>
     {busy ? <p role="status" className="mt-2 text-sm">{en ? "Uploading images…" : "جارٍ رفع الصور…"}</p> : null}
     {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
-    {urls.length ? <div className="mt-3 space-y-2">{urls.map(url => <div key={url} className="flex items-center gap-3 rounded-lg bg-[var(--surface)] p-2">
-      <img src={url} alt="" className="h-16 w-12 rounded object-cover" />
-      <span className="min-w-0 flex-1 truncate text-xs" dir="ltr">{url.split("/").pop()}</span>
-      <button type="button" onClick={() => setUrls(current => current.filter(item => item !== url))} className="shrink-0 font-bold text-red-700">{en ? "Remove from product" : "إزالة من المنتج"}</button>
+    {urls.length ? <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{urls.map(url => <div key={url} className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+      <button type="button" onClick={() => setPreviewUrl(url)} aria-label={en ? "Open full-size image preview" : "فتح معاينة الصورة بالحجم الكامل"} className="block w-full cursor-zoom-in overflow-hidden rounded-lg bg-white p-2">
+        <img src={url} alt={en ? "Product image preview" : "معاينة صورة المنتج"} className="mx-auto h-64 w-full object-contain" />
+      </button>
+      <p className="mt-3 break-all text-xs text-[var(--muted)]" dir="ltr">{url.split("/").pop()}</p>
+      <button type="button" onClick={() => setUrls(current => current.filter(item => item !== url))} className="mt-2 font-bold text-red-700">{en ? "Remove from product" : "إزالة الصورة من المنتج"}</button>
     </div>)}</div> : <p className="mt-3 text-xs text-[var(--muted)]">{en ? "No images selected." : "لا توجد صور مضافة."}</p>}
     <p className="mt-2 text-xs text-[var(--muted)]">{en ? "Removing an image here detaches it from this product; it does not immediately delete the stored file." : "إزالة الصورة هنا تفصلها عن هذا المنتج فقط، ولا تحذف الملف من التخزين فوراً."}</p>
+    {previewUrl ? <div role="dialog" aria-modal="true" aria-label={en ? "Full-size image preview" : "معاينة الصورة بالحجم الكامل"} onClick={() => setPreviewUrl(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div onClick={event => event.stopPropagation()} className="relative flex max-h-[92vh] w-full max-w-5xl flex-col items-center rounded-xl bg-white p-4">
+        <button type="button" autoFocus onClick={() => setPreviewUrl(null)} className="mb-3 self-end rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-bold">{en ? "Close" : "إغلاق"}</button>
+        <img src={previewUrl} alt={en ? "Full-size product image" : "صورة المنتج بالحجم الكامل"} className="max-h-[78vh] max-w-full object-contain" />
+      </div>
+    </div> : null}
   </div>;
 }
