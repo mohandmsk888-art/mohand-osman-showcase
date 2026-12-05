@@ -79,7 +79,7 @@ export async function listPublishedProductsForSeo(): Promise<Array<{slug:string;
 
 export async function listAllBooksForSeo(): Promise<Array<{slug:string;title:string;title_en:string|null;description:string;description_en:string|null;category:string;product_type:"book";brand_slug:string}>> {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
- const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.short_description AS description,p.short_description_en AS description_en,p.category,p.product_type,b.slug AS brand_slug FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.product_type='book' ORDER BY p.created_at DESC`);
+ const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.short_description AS description,p.short_description_en AS description_en,p.category,p.product_type,b.slug AS brand_slug FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.product_type='book' AND p.slug NOT LIKE 'demo-%' ORDER BY p.created_at DESC`);
  return result.rows;
 }
 export async function saveProductSeo(slug:string, seo:ProductSeoMetadata, onlyPublished=false) {
