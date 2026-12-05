@@ -51,9 +51,9 @@ export default async function AdminProductPreview({ params }: { params: Promise<
       </Link>
 
       <div className="mt-8 grid gap-10 md:grid-cols-2">
-        <div className={`overflow-hidden rounded-2xl ${isBook ? "bg-[#eee2ce]" : "bg-[#202020]"}`}>
+        <div className={`overflow-hidden rounded-2xl ${isBook ? "bg-[#eee2ce]" : "bg-[#202020]"}`} style={{ aspectRatio: "2 / 3" }}>
           {product.image_urls[0] ? (
-            <img src={product.image_urls[0]} alt={title} className="aspect-square w-full object-cover" />
+            <img src={product.image_urls[0]} alt={title} className="aspect-[2/3] h-full w-full object-contain" />
           ) : (
             <div className={`flex aspect-square items-center justify-center text-6xl font-black ${isBook ? "text-[#1c3451]" : "text-[#f28b32]"}`}>
               {isBook ? "MO" : "TL"}
@@ -64,7 +64,7 @@ export default async function AdminProductPreview({ params }: { params: Promise<
         <div>
           <p className="kicker">{isBook ? "MOHAND OSMAN / BOOK" : "TEELOOM / PRODUCT"}</p>
           <h1 className="title mt-4">{title}</h1>
-          {description ? <p className="mt-5 leading-8 text-[var(--muted)]">{description}</p> : null}
+          {description ? <p className="mt-5 whitespace-pre-line leading-8 text-[var(--muted)]">{description.replace(/:\\s*-\\s*/, ":\\n• ").replace(/;\\s*-\\s*/g, "\\n• ")}</p> : null}
           {product.category ? <p className="mt-5 leading-8">{product.category}</p> : null}
           {amazonUrl ? (
             <a
