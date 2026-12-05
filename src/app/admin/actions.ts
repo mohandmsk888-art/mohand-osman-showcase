@@ -223,10 +223,7 @@ export async function generateSeoForPublishedProductsAction() {
 export async function regenerateSeoForAllBooksAction() {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const books = await listAllBooksForSeo();
-  let completed = 0;
-  let failed = 0;
-  const failedSlugs: string[] = [];
-  for (const book of books) {
+  const results = await Promise.all(books.map(async book => {
     try {
       const seo = await generateProductSeo({
         slug: book.slug,
@@ -240,14 +237,15 @@ export async function regenerateSeoForAllBooksAction() {
         keywords: [],
       });
       await saveProductSeo(book.slug, seo);
-      completed += 1;
+      return { slug: book.slug, ok: true };
     } catch {
-      failed += 1;
-      if (failedSlugs.length < 5) failedSlugs.push(book.slug);
+      return { slug: book.slug, ok: false };
     }
-  }
+  }));
+  const completed = results.filter(result => result.ok).length;
+  const failedSlugs = results.filter(result => !result.ok).map(result => result.slug).slice(0, 5);
   revalidatePath("/admin");
   revalidatePath("/books");
   for (const book of books) revalidatePath("/books/" + book.slug);
-  redirect("/admin?booksSeoDone=" + completed + "&booksSeoFailed=" + failed + "&booksSeoFailedSlugs=" + encodeURIComponent(failedSlugs.join(",")));
+  redirect("/admin?booksSeoDone=" + completed + "&booksSeoFailed=" + failedSlugs.length + "&booksSeoFailedSlugs=" + encodeURIComponent(failedSlugs.join(",")));
 }
