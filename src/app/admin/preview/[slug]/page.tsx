@@ -4,6 +4,7 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { getAdminProduct } from "@/lib/products";
 import { amazonProductUrl } from "@/lib/amazon";
 import { getLocale } from "@/lib/locale";
+import { TshirtMockup } from "@/components/tshirt-mockup";
 
 export const dynamic = "force-dynamic";
 
@@ -51,15 +52,13 @@ export default async function AdminProductPreview({ params }: { params: Promise<
       </Link>
 
       <div className="mt-8 grid gap-10 md:grid-cols-2">
-        <div className={`overflow-hidden rounded-2xl ${isBook ? "bg-[#eee2ce]" : "bg-[#202020]"}`} style={{ aspectRatio: "2 / 3" }}>
-          {product.image_urls[0] ? (
-            <img src={product.image_urls[0]} alt={title} className="aspect-[2/3] h-full w-full object-contain" />
-          ) : (
-            <div className={`flex aspect-square items-center justify-center text-6xl font-black ${isBook ? "text-[#1c3451]" : "text-[#f28b32]"}`}>
-              {isBook ? "MO" : "TL"}
-            </div>
-          )}
-        </div>
+        {isBook ? (
+          <div className="overflow-hidden rounded-2xl bg-[#eee2ce]" style={{ aspectRatio: "2 / 3" }}>
+            {product.image_urls[0] ? <img src={product.image_urls[0]} alt={title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-6xl font-black text-[#1c3451]">MO</div>}
+          </div>
+        ) : (
+          <TshirtMockup designUrl={product.image_urls[0]} colors={product.tshirt_colors} locale={locale} />
+        )}
 
         <div>
           <p className="kicker">{isBook ? "MOHAND OSMAN / BOOK" : "TEELOOM / PRODUCT"}</p>
