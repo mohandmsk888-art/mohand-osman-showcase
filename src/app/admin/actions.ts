@@ -76,7 +76,7 @@ export async function updateProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
@@ -114,7 +114,7 @@ export async function createProductAction(formData: FormData) {
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
-  if (description.length > 600 || descriptionEn.length > 600) redirect("/admin?error=description");
+  if (description.length > 5000 || descriptionEn.length > 5000) redirect("/admin?error=description");
   if (amazonUrlRaw && !amazonUrl) redirect("/admin?error=amazon_url");
   if (images.some(x => !/^https:\/\//i.test(x))) redirect("/admin?error=image_url");
   try {
