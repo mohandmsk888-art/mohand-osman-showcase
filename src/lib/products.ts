@@ -46,10 +46,10 @@ export async function listAdminProducts(): Promise<Array<{slug:string;title:stri
  const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls,p.tshirt_details,p.seo_title,p.seo_description,p.keywords,p.seo_metadata FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
  return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],keywords:Array.isArray(row.keywords)?row.keywords:[],seo_metadata:row.seo_metadata&&typeof row.seo_metadata==="object"?row.seo_metadata:null,tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors),tshirt_audience:normalizeTshirtAudience(row.tshirt_details?.audience)}));
 }
-export async function listPublishedProductsForSeo(): Promise<Array<{slug:string;title:string;title_en:string|null;description:string;description_en:string|null;category:string;product_type:"book"|"tshirt";brand_slug:string;keywords:string[]}>> {
+export async function listPublishedProductsForSeo(): Promise<Array<{slug:string;title:string;title_en:string|null;description:string;description_en:string|null;category:string;product_type:"book"|"tshirt";brand_slug:string;keywords:string[];seo_metadata:ProductSeoMetadata|null}>> {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
- const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.short_description AS description,p.short_description_en AS description_en,p.category,p.product_type,b.slug AS brand_slug,p.keywords FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' ORDER BY p.created_at DESC LIMIT 60`);
- return result.rows.map(row=>({...row,keywords:Array.isArray(row.keywords)?row.keywords:[]}));
+ const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.short_description AS description,p.short_description_en AS description_en,p.category,p.product_type,b.slug AS brand_slug,p.keywords,p.seo_metadata FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' ORDER BY p.created_at DESC LIMIT 60`);
+ return result.rows.map(row=>({...row,keywords:Array.isArray(row.keywords)?row.keywords:[],seo_metadata:row.seo_metadata&&typeof row.seo_metadata==="object"?row.seo_metadata:null}));
 }
 export async function saveProductSeo(slug:string, seo:ProductSeoMetadata, onlyPublished=false) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
