@@ -1,9 +1,11 @@
 import { Pool } from "pg";
 import { normalizeTshirtColors, type TshirtColorId } from "@/lib/tshirt-colors";
 
+export type TshirtAudience = "women" | "children" | "everyone";
+
 export type ShowcaseProduct = {
   slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
-  image_urls: string[]; tshirt_colors: TshirtColorId[]; amazon_url: string|null; category: string; featured: boolean;
+  image_urls: string[]; tshirt_colors: TshirtColorId[]; tshirt_audience: TshirtAudience; amazon_url: string|null; category: string; featured: boolean;
   brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null;
 };
 let pool: Pool | undefined;
@@ -18,6 +20,7 @@ function mapProduct(row: Record<string, unknown>): ShowcaseProduct {
     ...row,
     image_urls: Array.isArray(row.image_urls) ? row.image_urls as string[] : [],
     tshirt_colors: normalizeTshirtColors((row.tshirt_details as { colors?: unknown } | null)?.colors),
+    tshirt_audience: normalizeTshirtAudience((row.tshirt_details as { audience?: unknown } | null)?.audience),
   } as ShowcaseProduct;
 }
 export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman", featuredOnly=false): Promise<ShowcaseProduct[]> {
@@ -28,19 +31,19 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
   const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
   return result.rows.map(mapProduct);
 }
-export async function listAdminProducts(): Promise<Array<{slug:string;title:string;title_en:string|null;status:string;brand_slug:string;short_description:string;short_description_en:string|null;amazon_url:string|null;image_urls:string[];tshirt_colors:TshirtColorId[]}>> {
+export async function listAdminProducts(): Promise<Array<{slug:string;title:string;title_en:string|null;status:string;brand_slug:string;short_description:string;short_description_en:string|null;amazon_url:string|null;image_urls:string[];tshirt_colors:TshirtColorId[];tshirt_audience:TshirtAudience}>> {
  const db=getPool();if(!db)return [];
  const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls,p.tshirt_details FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
- return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors)}));
+ return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors),tshirt_audience:normalizeTshirtAudience(row.tshirt_details?.audience)}));
 }
 
-export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[]}) {
+export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience}) {
  const db=getPool();
  if(!db) throw new Error("DATABASE_URL is not configured");
  await db.query(
   `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,tshirt_details,status)
    SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,'draft' FROM brands WHERE slug=$10`,
-  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,JSON.stringify(input.productType==="tshirt"?{colors:input.shirtColors}:{}),input.brand]
+  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,JSON.stringify(input.productType==="tshirt"?{colors:input.shirtColors,audience:input.shirtAudience}:{}),input.brand]
  );
 }
 
@@ -52,9 +55,9 @@ export async function updateProductDetails(input:{slug:string;title:string;title
  if(current.rows[0].status==="published" && (!verifiedAmazonUrl(input.amazonUrl) || input.images.length===0 || input.images.some(url=>!url.startsWith("https://")) || (current.rows[0].product_type==="tshirt" && input.shirtColors.length===0))) throw new Error("Published products need a valid Amazon URL, image, and selected shirt colors");
  const result=await db.query(
   `UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,
-   tshirt_details=CASE WHEN product_type='tshirt' THEN COALESCE(tshirt_details,'{}'::jsonb) || jsonb_build_object('colors',$8::jsonb) ELSE tshirt_details END,
+   tshirt_details=CASE WHEN product_type='tshirt' THEN COALESCE(tshirt_details,'{}'::jsonb) || jsonb_build_object('colors',$8::jsonb,'audience',$9::text) ELSE tshirt_details END,
    updated_at=now() WHERE slug=$7 RETURNING id`,
-  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug,JSON.stringify(input.shirtColors)]
+  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug,JSON.stringify(input.shirtColors),input.shirtAudience]
  );
  if(!result.rowCount)throw new Error("Product not found");
 }
@@ -83,6 +86,10 @@ export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
  if(!result.rows[0])return null;return mapProduct(result.rows[0]);
+}
+
+export function normalizeTshirtAudience(value: unknown): TshirtAudience {
+ return value === "women" || value === "children" ? value : "everyone";
 }
 
 export function verifiedAmazonUrl(value:string|null):string|null {
