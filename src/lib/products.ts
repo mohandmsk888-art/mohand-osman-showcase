@@ -23,6 +23,31 @@ function getPool() {
   return pool;
 }
 const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.tshirt_details,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description,p.keywords,p.seo_metadata`;
+function normalizeSeoMetadata(value: unknown): ProductSeoMetadata | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  const ar = data.ar && typeof data.ar === "object" ? data.ar as Record<string, unknown> : null;
+  const en = data.en && typeof data.en === "object" ? data.en as Record<string, unknown> : null;
+  if (!ar || !en || typeof ar.title !== "string" || typeof en.title !== "string") return null;
+  return {
+    ar: {
+      title: ar.title,
+      description: typeof ar.description === "string" ? ar.description : "",
+      keywords: Array.isArray(ar.keywords) ? ar.keywords.filter((item): item is string => typeof item === "string") : [],
+      imageAlt: typeof ar.imageAlt === "string" ? ar.imageAlt : "",
+    },
+    en: {
+      title: en.title,
+      description: typeof en.description === "string" ? en.description : "",
+      keywords: Array.isArray(en.keywords) ? en.keywords.filter((item): item is string => typeof item === "string") : [],
+      imageAlt: typeof en.imageAlt === "string" ? en.imageAlt : "",
+    },
+    suggestedSlug: typeof data.suggestedSlug === "string" ? data.suggestedSlug : "",
+    generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : "",
+    model: typeof data.model === "string" ? data.model : "",
+  };
+}
+
 function mapProduct(row: Record<string, unknown>): ShowcaseProduct {
   return {
     ...row,
@@ -44,7 +69,7 @@ export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman"
 export async function listAdminProducts(): Promise<Array<{slug:string;title:string;title_en:string|null;status:string;brand_slug:string;short_description:string;short_description_en:string|null;amazon_url:string|null;image_urls:string[];tshirt_colors:TshirtColorId[];tshirt_audience:TshirtAudience;seo_title:string|null;seo_description:string|null;keywords:string[];seo_metadata:ProductSeoMetadata|null}>> {
  const db=getPool();if(!db)return [];
  const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls,p.tshirt_details,p.seo_title,p.seo_description,p.keywords,p.seo_metadata FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
- return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],keywords:Array.isArray(row.keywords)?row.keywords:[],seo_metadata:row.seo_metadata&&typeof row.seo_metadata==="object"?row.seo_metadata:null,tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors),tshirt_audience:normalizeTshirtAudience(row.tshirt_details?.audience)}));
+ return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],keywords:Array.isArray(row.keywords)?row.keywords:[],seo_metadata:normalizeSeoMetadata(row.seo_metadata),tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors),tshirt_audience:normalizeTshirtAudience(row.tshirt_details?.audience)}));
 }
 export async function listPublishedProductsForSeo(): Promise<Array<{slug:string;title:string;title_en:string|null;description:string;description_en:string|null;category:string;product_type:"book"|"tshirt";brand_slug:string;keywords:string[];seo_metadata:ProductSeoMetadata|null}>> {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
