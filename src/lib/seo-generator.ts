@@ -72,7 +72,20 @@ Rules: Do not invent features, page counts, dimensions, materials, contents, gua
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     if (response.status === 401) throw new Error("تعذر التحقق من اتصال Vercel AI Gateway (401).");
-    if (response.status === 403) throw new Error("رفض AI Gateway الطلب. قد يتطلب الحساب إكمال التحقق من Vercel؛ لم يتم استخدام أي نموذج مدفوع.");
+    if (response.status === 403) {
+      let gatewayReason = "";
+      try {
+        const parsedError = JSON.parse(detail) as { error?: { message?: unknown; type?: unknown; code?: unknown }; message?: unknown; type?: unknown; code?: unknown };
+        const errorObject = parsedError.error && typeof parsedError.error === "object" ? parsedError.error : parsedError;
+        const message = typeof errorObject.message === "string" ? errorObject.message : "";
+        const type = typeof errorObject.type === "string" ? errorObject.type : "";
+        const code = typeof errorObject.code === "string" ? errorObject.code : "";
+        gatewayReason = [code, type, message].filter(Boolean).join(" — ").slice(0, 500);
+      } catch {
+        gatewayReason = detail.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 300);
+      }
+      throw new Error(`رفض AI Gateway الطلب (403).${gatewayReason ? ` سبب Vercel: ${gatewayReason}.` : ""} لم يتم استخدام أي نموذج مدفوع.`);
+    }
     if (response.status === 429) throw new Error("وصل النموذج المجاني إلى حد الطلبات المؤقت. انتظر قليلاً ثم أعد المحاولة.");
     if (response.status === 402) throw new Error("النموذج المجاني غير متاح حالياً بسبب قيود الرصيد أو الحساب. لم يتم التحويل إلى نموذج مدفوع.");
     throw new Error(`فشل طلب الذكاء الاصطناعي (${response.status}). ${detail.slice(0, 180)}`);
