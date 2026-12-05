@@ -6,7 +6,8 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
-import { normalizeTshirtAudience } from "@/lib/products";
+import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, saveProductSeo } from "@/lib/products";
+import { generateProductSeo } from "@/lib/seo-generator";
 
 export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
@@ -106,4 +107,75 @@ export async function createProductAction(formData: FormData) {
   revalidatePath("/tshirts");
   revalidatePath("/books");
   redirect("/admin?created=1");
+}
+
+
+export async function generateProductSeoAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const slug = String(formData.get("slug") || "").trim().toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?seoError=invalid");
+  try {
+    const product = await getAdminProduct(slug);
+    if (!product) redirect("/admin?seoError=notfound");
+    const seo = await generateProductSeo({
+      slug: product.slug,
+      title: product.title,
+      title_en: product.title_en,
+      description: product.short_description,
+      description_en: product.short_description_en,
+      category: product.category,
+      product_type: product.product_type,
+      brand_slug: product.brand_slug,
+      keywords: product.keywords,
+    });
+    await saveProductSeo(slug, seo);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "تعذر إنشاء بيانات SEO.";
+    redirect("/admin?seoError=" + encodeURIComponent(message.slice(0, 220)));
+  }
+  revalidatePath("/admin");
+  revalidatePath("/books");
+  revalidatePath("/tshirts");
+  revalidatePath("/books/" + slug);
+  revalidatePath("/tshirts/" + slug);
+  redirect("/admin?seo=done&slug=" + slug);
+}
+
+export async function generateSeoForPublishedProductsAction() {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const products = await listPublishedProductsForSeo();
+  const pending = products.filter(product => !product.seo_metadata?.generatedAt);
+  let completed = 0;
+  let failedSlug = "";
+  let failure = "";
+  for (const product of pending) {
+    try {
+      const seo = await generateProductSeo({
+        slug: product.slug,
+        title: product.title,
+        title_en: product.title_en,
+        description: product.description,
+        description_en: product.description_en,
+        category: product.category,
+        product_type: product.product_type,
+        brand_slug: product.brand_slug,
+        keywords: product.keywords,
+      });
+      await saveProductSeo(product.slug, seo, true);
+      completed += 1;
+    } catch (error) {
+      failedSlug = product.slug;
+      failure = error instanceof Error ? error.message : "تعذر إنشاء بيانات SEO.";
+      break;
+    }
+  }
+  revalidatePath("/admin");
+  revalidatePath("/books");
+  revalidatePath("/tshirts");
+  for (const product of products) {
+    revalidatePath("/books/" + product.slug);
+    revalidatePath("/tshirts/" + product.slug);
+  }
+  if (failure) redirect("/admin?seoBatchError=" + encodeURIComponent(failure.slice(0, 180)) + "&completed=" + completed + "&failed=" + failedSlug);
+  redirect("/admin?seoBatchDone=" + completed);
 }
