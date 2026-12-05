@@ -6,6 +6,7 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
+import { normalizeTshirtAudience } from "@/lib/products";
 
 export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
@@ -55,11 +56,12 @@ export async function updateProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
+  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
-    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors });
+    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch {
     redirect("/admin?error=update");
   }
@@ -90,7 +92,7 @@ export async function createProductAction(formData: FormData) {
   if ((!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
-  await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors });
+  await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
