@@ -62,6 +62,12 @@ export async function setProductStatus(slug:string,status:"draft"|"published") {
  await db.query("UPDATE products SET status=$1,updated_at=now() WHERE slug=$2",[status,slug]);
 }
 
+export async function getAdminProduct(slug:string): Promise<ShowcaseProduct|null> {
+ const db=getPool();if(!db)return null;
+ const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.slug=$1 LIMIT 1`,[slug]);
+ if(!result.rows[0])return null;const row=result.rows[0];return {...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]};
+}
+
 export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|null> {
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
