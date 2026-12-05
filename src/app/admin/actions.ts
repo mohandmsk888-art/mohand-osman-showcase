@@ -81,7 +81,9 @@ export async function updateProductAction(formData: FormData) {
   }
   try {
     await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
-  } catch {
+  } catch (error) {
+    const dbError = error as { code?: string; message?: string };
+    console.error("Admin product update failed", { slug, code: dbError?.code, message: dbError?.message });
     redirect("/admin?error=update");
   }
   let seoWarning = false;
