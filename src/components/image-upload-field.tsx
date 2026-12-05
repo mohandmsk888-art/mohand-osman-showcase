@@ -36,6 +36,11 @@ export function ImageUploadField({ initialUrls = [], locale = "ar" }: { initialU
     <p className="mt-2 text-xs text-[var(--muted)]">{en ? "JPG, PNG, WebP or AVIF, up to 5 MB per image." : "JPG أو PNG أو WebP أو AVIF، حتى 5 ميجابايت للصورة."}</p>
     {busy ? <p role="status" className="mt-2 text-sm">{en ? "Uploading images…" : "جارٍ رفع الصور…"}</p> : null}
     {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
-    {urls.length ? <ul className="mt-3 space-y-2">{urls.map(url => <li key={url} className="flex items-center justify-between gap-3 rounded-lg bg-[var(--surface)] p-2 text-xs"><span className="truncate" dir="ltr">{url.split("/").pop()}</span><button type="button" onClick={() => setUrls(current => current.filter(item => item !== url))} className="font-bold text-red-700">{en ? "Remove" : "حذف"}</button></li>)}</ul> : null}
+    {urls.length ? <div className="mt-3 space-y-2">{urls.map(url => <div key={url} className="flex items-center gap-3 rounded-lg bg-[var(--surface)] p-2">
+      <img src={url} alt="" className="h-16 w-12 rounded object-cover" />
+      <span className="min-w-0 flex-1 truncate text-xs" dir="ltr">{url.split("/").pop()}</span>
+      <button type="button" onClick={() => setUrls(current => current.filter(item => item !== url))} className="shrink-0 font-bold text-red-700">{en ? "Remove from product" : "إزالة من المنتج"}</button>
+    </div>)}</div> : <p className="mt-3 text-xs text-[var(--muted)]">{en ? "No images selected." : "لا توجد صور مضافة."}</p>}
+    <p className="mt-2 text-xs text-[var(--muted)]">{en ? "Removing an image here detaches it from this product; it does not immediately delete the stored file." : "إزالة الصورة هنا تفصلها عن هذا المنتج فقط، ولا تحذف الملف من التخزين فوراً."}</p>
   </div>;
 }
