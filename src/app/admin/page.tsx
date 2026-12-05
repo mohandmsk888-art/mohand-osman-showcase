@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { listAdminProducts } from "@/lib/products";
-import { changeProductStatusAction, createProductAction, logoutAction, updateProductAction, generateProductSeoAction, generateSeoForPublishedProductsAction } from "./actions";
+import { changeProductStatusAction, createProductAction, logoutAction, updateProductAction, generateProductSeoAction, generateSeoForPublishedProductsAction, regenerateSeoForAllBooksAction } from "./actions";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { DeleteProductButton } from "@/components/delete-product-button";
 import { TshirtColorOptionsField } from "@/components/tshirt-color-options-field";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function generateMetadata(){return {title:(await getLocale())==="en"?"Product Management":"إدارة المنتجات"};}
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string }> }) {
   const locale=await getLocale(); const en=locale==="en";
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const [products, params] = await Promise.all([listAdminProducts(), searchParams]);
@@ -37,11 +37,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     {params.seoWarning === "1" ? <p role="status" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{en?"The product was saved, but the free AI model could not generate SEO right now. You can retry with the Generate SEO button.":"تم حفظ المنتج، لكن تعذر على النموذج المجاني إنشاء SEO حالياً. يمكنك إعادة المحاولة من زر إنشاء SEO."}</p> : null}
     {params.seo === "done" ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"AI SEO generated and saved successfully. Review the Arabic and English fields below.":"تم إنشاء بيانات SEO وحفظها بنجاح. راجع النتائج بالعربية والإنجليزية أسفل المنتج."}</p> : null}
     {params.seoError ? <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">{params.seoError}</p> : null}
+    {params.booksSeoDone !== undefined ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en ? ("SEO regenerated for " + params.booksSeoDone + " books. Failed: " + (params.booksSeoFailed || "0") + ".") : ("تمت إعادة إنشاء SEO لعدد " + params.booksSeoDone + " كتاب. تعذّر: " + (params.booksSeoFailed || "0") + ".")}{params.booksSeoFailedSlugs ? " " + (en ? "Failed slugs: " : "معرّفات الكتب التي تعذّر تحديثها: ") + params.booksSeoFailedSlugs : ""}</p> : null}
     {params.seoBatchDone ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?("SEO generation completed for "+params.seoBatchDone+" published products. Existing product content and publication status were preserved.") : ("اكتمل إنشاء SEO لعدد "+params.seoBatchDone+" من المنتجات المنشورة. تم الحفاظ على محتوى المنتجات وحالة النشر كما هي.")}</p> : null}
     {params.seoBatchError ? <p role="alert" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{params.seoBatchError} {en?("Completed before the stop: "+(params.completed||"0")+". Failed product: "+(params.failed||"unknown")):("عدد المنتجات التي اكتملت قبل التوقف: "+(params.completed||"0")+". المنتج الذي توقف عنده: "+(params.failed||"غير معروف"))}</p> : null}
     <section className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
       <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
         <h2 className="text-xl font-black">{en?"Current products":"المنتجات الحالية"} ({products.length})</h2>
+        <form action={regenerateSeoForAllBooksAction} className="mt-4 rounded-xl border border-[var(--line)] p-4">
+          <p className="text-sm leading-6 text-[var(--muted)]">{en ? "Regenerate SEO for every book, including drafts. New keywords will be derived from each book's current title and description only; old keywords will not be reused." : "إعادة إنشاء SEO لجميع الكتب، بما فيها المسودات. ستُشتق الكلمات المفتاحية من عنوان كل كتاب ووصفه الحالي فقط، دون إعادة استخدام الكلمات المفتاحية القديمة."}</p>
+          <button className="btn btn-dark mt-3 w-full" type="submit">{en?"Regenerate SEO for all books":"إعادة إنشاء SEO لجميع الكتب"}</button>
+        </form>
         {products.some(p=>p.status==="published" && p.seo_metadata?.generatedAt) ? <form action={generateSeoForPublishedProductsAction} className="mt-4 rounded-xl border border-[var(--line)] p-4"><p className="text-sm leading-6 text-[var(--muted)]">{en?"The test SEO result has been saved. You can now generate SEO for all remaining published products using the same zero-cost model.":"تم حفظ نتيجة الاختبار. يمكنك الآن إنشاء SEO لبقية المنتجات المنشورة باستخدام النموذج المجاني نفسه."}</p><button className="btn btn-dark mt-3 w-full" type="submit">{en?"Generate SEO for all published products":"إنشاء SEO لجميع المنتجات المنشورة"}</button></form> : null}
         <div className="mt-5 space-y-3">{products.length ? products.map(p => <article key={p.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface)] p-4"><div><h3 className="font-bold">{en?(p.title_en || p.title):p.title}</h3><p className="mt-1 text-xs text-[var(--muted)]" dir="ltr">{p.slug} · {p.brand_slug}</p></div><div className="flex items-center gap-3"><Link href={`/admin/preview/${p.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs font-bold underline">{en?"Preview":"معاينة"}</Link><DeleteProductButton slug={p.slug} locale={locale}/><span className="rounded-full bg-white px-3 py-1 text-xs">{p.status === "published" ? (en ? "Published" : "منشور") : (en ? "Draft" : "مسودة")}</span><form action={changeProductStatusAction}><input type="hidden" name="slug" value={p.slug}/><input type="hidden" name="status" value={p.status === "published" ? "draft" : "published"}/><button className="text-xs font-bold underline" type="submit">{p.status === "published" ? (en ? "Unpublish" : "إلغاء النشر") : (en ? "Publish" : "نشر")}</button></form></div>
       <div className="mt-3 flex w-full basis-full flex-wrap items-center gap-3">
