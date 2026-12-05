@@ -90,9 +90,12 @@ export async function createProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  if ((!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
-    redirect("/admin?error=validation");
-  }
+  if (!title) redirect("/admin?error=title");
+  if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
+  if (description.length > 600 || descriptionEn.length > 600) redirect("/admin?error=description");
+  if (amazonUrlRaw && !amazonUrl) redirect("/admin?error=amazon_url");
+  if (images.some(x => !/^https:\/\//i.test(x))) redirect("/admin?error=image_url");
   try {
     await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch (error) {
