@@ -14,13 +14,28 @@ type SeoInput = {
   keywords: string[];
 };
 
+function isLikelyKeyboardNoise(value: string): boolean {
+  const token = value.trim();
+  if (!/^[a-z]+$/i.test(token) || token.length < 8) return false;
+  const lower = token.toLowerCase();
+  const vowelCount = (lower.match(/[aeiouy]/g) || []).length;
+  return vowelCount / lower.length <= 0.12;
+}
+
+function cleanSourceString(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/\s+/g, " ").split(" ")
+    .filter(token => !isLikelyKeyboardNoise(token.replace(/^[^a-z]+|[^a-z]+$/gi, "")))
+    .join(" ").slice(0, max);
+}
+
 function cleanString(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
+  return cleanSourceString(value, max);
 }
 
 function cleanKeywords(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return Array.from(new Set(value.filter((item): item is string => typeof item === "string").map(item => cleanString(item, 80)).filter(Boolean))).slice(0, 15);
+  return Array.from(new Set(value.filter((item): item is string => typeof item === "string").map(item => cleanSourceString(item, 80)).filter(Boolean))).slice(0, 15);
 }
 
 function words(value: string): string[] {
@@ -39,14 +54,12 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
   const categoryAr = cleanString(input.category, 60);
   const productAr = input.product_type === "book" ? "كتاب" : "تيشيرت";
   const arKeywords = cleanKeywords([
-    ...input.keywords,
     arTitle,
     categoryAr,
     productAr,
     ...uniqueTerms(arTitle + " " + arDescription + " " + categoryAr),
   ]);
   const enKeywords = cleanKeywords([
-    ...input.keywords,
     enTitle,
     input.product_type === "book" ? "book" : "t-shirt",
     ...uniqueTerms(enTitle + " " + enDescription),
@@ -135,11 +148,20 @@ Return only JSON in this shape:
 }
 
 export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMetadata> {
+  const safeInput: SeoInput = {
+    ...input,
+    title: cleanSourceString(input.title, 500),
+    title_en: cleanSourceString(input.title_en, 500) || null,
+    description: cleanSourceString(input.description, 5000),
+    description_en: cleanSourceString(input.description_en, 5000) || null,
+    category: cleanSourceString(input.category, 120),
+    keywords: [],
+  };
   try {
-    const generated = await generateWithCloudflare(input);
+    const generated = await generateWithCloudflare(safeInput);
     if (generated) return generated;
   } catch {
     // Free AI is optional; use the local generator instead of blocking product management.
   }
-  return localSeo(input);
+  return localSeo(safeInput);
 }
