@@ -21,7 +21,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     title: { ar: "أدخل اسم الكتاب بالعربية أو الإنجليزية.", en: "Enter the book title in Arabic or English." },
     title_length: { ar: "اسم المنتج أطول من الحد المسموح (180 حرفاً).", en: "The product title exceeds 180 characters." },
     slug: { ar: "معرّف الرابط غير صحيح. استخدم أحرفاً إنجليزية صغيرة وأرقاماً وشرطة وسط الكلمات فقط، مثل blood-pressure-log.", en: "The URL slug is invalid. Use lowercase English letters, numbers, and single hyphens, e.g. blood-pressure-log." },
-    description: { ar: "الوصف أطول من الحد المسموح (600 حرف).", en: "The description exceeds 5000 characters." },
+    description: { ar: "الوصف أطول من الحد المسموح (5000 حرف).", en: "The description exceeds 5000 characters." },
     amazon_url: { ar: "رابط أمازون غير مقبول. اتركه فارغاً للمسودة أو استخدم رابطاً يبدأ بـ https:// من Amazon.com أو Amazon.eg أو أحد متاجر أمازون المدعومة.", en: "Amazon URL is invalid. Leave it blank for a draft or use a valid HTTPS link from a supported Amazon store." },
     image_url: { ar: "رابط صورة الغلاف غير صحيح. أعد رفع الصورة من حقل رفع الغلاف.", en: "The cover image URL is invalid. Please upload the cover again." }
   };
