@@ -27,8 +27,8 @@ function words(value: string): string[] {
   return value.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
 }
 
-function uniqueTerms(values: string[]): string[] {
-  return Array.from(new Set(values.flatMap(words))).filter(word => !["the", "and", "for", "with", "from", "this", "that", "your", "you", "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "وهو", "وهي"].includes(word));
+function uniqueTerms(value: string): string[] {
+  return Array.from(new Set(words(value))).filter(word => !["the", "and", "for", "with", "from", "this", "that", "your", "you", "من", "في", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "وهو", "وهي"].includes(word));
 }
 
 function localSeo(input: SeoInput): ProductSeoMetadata {
