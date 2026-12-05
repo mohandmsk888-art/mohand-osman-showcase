@@ -1,8 +1,9 @@
 import { Pool } from "pg";
+import { normalizeTshirtColors, type TshirtColorId } from "@/lib/tshirt-colors";
 
 export type ShowcaseProduct = {
   slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
-  image_urls: string[]; amazon_url: string|null; category: string; featured: boolean;
+  image_urls: string[]; tshirt_colors: TshirtColorId[]; amazon_url: string|null; category: string; featured: boolean;
   brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null;
 };
 let pool: Pool | undefined;
@@ -11,40 +12,49 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description`;
+const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.tshirt_details,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description`;
+function mapProduct(row: Record<string, unknown>): ShowcaseProduct {
+  return {
+    ...row,
+    image_urls: Array.isArray(row.image_urls) ? row.image_urls as string[] : [],
+    tshirt_colors: normalizeTshirtColors((row.tshirt_details as { colors?: unknown } | null)?.colors),
+  } as ShowcaseProduct;
+}
 export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman", featuredOnly=false): Promise<ShowcaseProduct[]> {
   const db=getPool(); if(!db) return [];
   const where=["p.status='published'"]; const values: string[]=[];
   if(brandSlug){values.push(brandSlug);where.push(`b.slug=$${values.length}`);}
   if(featuredOnly)where.push("p.featured=true");
   const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE ${where.join(" AND ")} ORDER BY p.featured DESC,p.created_at DESC LIMIT 60`,values);
-  return result.rows.map((row)=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
+  return result.rows.map(mapProduct);
 }
-export async function listAdminProducts(): Promise<Array<{slug:string;title:string;title_en:string|null;status:string;brand_slug:string;short_description:string;short_description_en:string|null;amazon_url:string|null;image_urls:string[]}>> {
+export async function listAdminProducts(): Promise<Array<{slug:string;title:string;title_en:string|null;status:string;brand_slug:string;short_description:string;short_description_en:string|null;amazon_url:string|null;image_urls:string[];tshirt_colors:TshirtColorId[]}>> {
  const db=getPool();if(!db)return [];
- const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
- return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]}));
+ const result=await db.query(`SELECT p.slug,p.title,p.title_en,p.status,b.slug AS brand_slug,p.short_description,p.short_description_en,p.amazon_url,p.image_urls,p.tshirt_details FROM products p JOIN brands b ON b.id=p.brand_id ORDER BY p.created_at DESC LIMIT 100`);
+ return result.rows.map(row=>({...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[],tshirt_colors:normalizeTshirtColors(row.tshirt_details?.colors)}));
 }
 
-export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[]}) {
+export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[]}) {
  const db=getPool();
  if(!db) throw new Error("DATABASE_URL is not configured");
  await db.query(
-  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,status)
-   SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,'draft' FROM brands WHERE slug=$9`,
-  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,input.brand]
+  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,tshirt_details,status)
+   SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,'draft' FROM brands WHERE slug=$10`,
+  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,JSON.stringify(input.productType==="tshirt"?{colors:input.shirtColors}:{}),input.brand]
  );
 }
 
 
-export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[]}) {
+export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[]}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
- const current=await db.query("SELECT status FROM products WHERE slug=$1 LIMIT 1",[input.slug]);
+ const current=await db.query("SELECT status,product_type FROM products WHERE slug=$1 LIMIT 1",[input.slug]);
  if(!current.rows[0])throw new Error("Product not found");
- if(current.rows[0].status==="published" && (!verifiedAmazonUrl(input.amazonUrl) || input.images.length===0 || input.images.some(url=>!url.startsWith("https://")))) throw new Error("Published products need a valid Amazon URL and at least one HTTPS image");
+ if(current.rows[0].status==="published" && (!verifiedAmazonUrl(input.amazonUrl) || input.images.length===0 || input.images.some(url=>!url.startsWith("https://")) || (current.rows[0].product_type==="tshirt" && input.shirtColors.length===0))) throw new Error("Published products need a valid Amazon URL, image, and selected shirt colors");
  const result=await db.query(
-  "UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,updated_at=now() WHERE slug=$7 RETURNING id",
-  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug]
+  `UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,
+   tshirt_details=CASE WHEN product_type='tshirt' THEN COALESCE(tshirt_details,'{}'::jsonb) || jsonb_build_object('colors',$8::jsonb) ELSE tshirt_details END,
+   updated_at=now() WHERE slug=$7 RETURNING id`,
+  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug,JSON.stringify(input.shirtColors)]
  );
  if(!result.rowCount)throw new Error("Product not found");
 }
@@ -52,11 +62,12 @@ export async function updateProductDetails(input:{slug:string;title:string;title
 export async function setProductStatus(slug:string,status:"draft"|"published") {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
  if(status==="published"){
-  const check=await db.query("SELECT amazon_url,image_urls FROM products WHERE slug=$1 LIMIT 1",[slug]);
+  const check=await db.query("SELECT amazon_url,image_urls,product_type,tshirt_details FROM products WHERE slug=$1 LIMIT 1",[slug]);
   const product=check.rows[0];
   const images=Array.isArray(product?.image_urls)?product.image_urls:[];
-  if(!product || !verifiedAmazonUrl(product.amazon_url) || images.length===0 || images.some((url:string)=>typeof url!=="string" || !url.startsWith("https://"))) {
-   throw new Error("Product needs a valid Amazon URL and at least one HTTPS image before publishing");
+  const shirtColors=normalizeTshirtColors(product?.tshirt_details?.colors);
+  if(!product || !verifiedAmazonUrl(product.amazon_url) || images.length===0 || images.some((url:string)=>typeof url!=="string" || !url.startsWith("https://")) || (product.product_type==="tshirt" && shirtColors.length===0)) {
+   throw new Error("Product needs a valid Amazon URL, image, and selected shirt colors before publishing");
   }
  }
  await db.query("UPDATE products SET status=$1,updated_at=now() WHERE slug=$2",[status,slug]);
@@ -65,13 +76,13 @@ export async function setProductStatus(slug:string,status:"draft"|"published") {
 export async function getAdminProduct(slug:string): Promise<ShowcaseProduct|null> {
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.slug=$1 LIMIT 1`,[slug]);
- if(!result.rows[0])return null;const row=result.rows[0];return {...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]};
+ if(!result.rows[0])return null;return mapProduct(result.rows[0]);
 }
 
 export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|null> {
  const db=getPool();if(!db)return null;
  const result=await db.query(`SELECT ${fields} FROM products p JOIN brands b ON b.id=p.brand_id WHERE p.status='published' AND p.slug=$1 LIMIT 1`,[slug]);
- if(!result.rows[0])return null;const row=result.rows[0];return {...row,image_urls:Array.isArray(row.image_urls)?row.image_urls:[]};
+ if(!result.rows[0])return null;return mapProduct(result.rows[0]);
 }
 
 export function verifiedAmazonUrl(value:string|null):string|null {
