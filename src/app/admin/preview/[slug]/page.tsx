@@ -64,7 +64,7 @@ export default async function AdminProductPreview({ params }: { params: Promise<
         <div>
           <p className="kicker">{isBook ? "MOHAND OSMAN / BOOK" : "TEELOOM / PRODUCT"}</p>
           <h1 className="title mt-4">{title}</h1>
-          {description ? <p className={`mt-5 whitespace-pre-line text-[var(--muted)] ${en ? "leading-7" : "leading-[1.5]"}`}>{description}</p> : null}
+          {description ? <p className={`mt-5 whitespace-pre-line text-[var(--muted)] ${en ? "leading-7" : "leading-[1.5]"}`}>{en ? description : description.replace(/\n{2,}/g, "\n")}</p> : null}
           {product.category ? <p className="mt-5 leading-8">{product.category}</p> : null}
           {amazonUrl ? (
             <a
