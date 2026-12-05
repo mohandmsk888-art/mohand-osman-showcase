@@ -59,7 +59,7 @@ export async function changeProductStatusAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
-  redirect(seoWarning ? "/admin?updated=1&seoWarning=1" : "/admin?updated=1&seoAuto=1");
+  redirect("/admin?updated=1");
 }
 
 
@@ -91,7 +91,7 @@ export async function updateProductAction(formData: FormData) {
   revalidatePath("/books");
   revalidatePath(`/tshirts/${slug}`);
   revalidatePath(`/books/${slug}`);
-  redirect("/admin?updated=1");
+  redirect(seoWarning ? "/admin?updated=1&seoWarning=1" : "/admin?updated=1&seoAuto=1");
 }
 
 export async function createProductAction(formData: FormData) {
