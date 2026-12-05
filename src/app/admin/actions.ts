@@ -89,6 +89,7 @@ export async function createProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
+  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
   if ((!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 600 || descriptionEn.length > 600 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
