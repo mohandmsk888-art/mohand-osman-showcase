@@ -112,7 +112,7 @@ export async function createDraftProduct(input:{title:string;titleEn:string;slug
  );
 }
 
-export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience}) {
+export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience;shirtPhotos:TshirtPhotoAssets}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
  const current=await db.query("SELECT status,product_type FROM products WHERE slug=$1 LIMIT 1",[input.slug]);
  if(!current.rows[0])throw new Error("Product not found");
