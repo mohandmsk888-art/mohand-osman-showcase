@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = true, hint }: { initialUrls?: string[]; locale?: "ar" | "en"; multiple?: boolean; hint?: string }) {
+export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = true, hint, name = "image_urls" }: { initialUrls?: string[]; locale?: "ar" | "en"; multiple?: boolean; hint?: string; name?: string }) {
   const en = locale === "en";
   const [urls, setUrls] = useState<string[]>(initialUrls);
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = t
 
   return <div>
     <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple={multiple} disabled={busy} onChange={event => { void upload(event.target.files); event.currentTarget.value = ""; }} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3 text-sm" />
-    <input type="hidden" name="image_urls" value={urls.join("\n")} />
+    <input type="hidden" name={name} value={urls.join("\n")} />
     <p className="mt-2 text-xs text-[var(--muted)]">{hint || (en ? "JPG, PNG, WebP or AVIF, up to 5 MB per image." : "JPG أو PNG أو WebP أو AVIF، حتى 5 ميجابايت للصورة.")}</p>
     {busy ? <p role="status" className="mt-2 text-sm">{en ? "Uploading images…" : "جارٍ رفع الصور…"}</p> : null}
     {error ? <p role="alert" className="mt-2 text-sm text-red-700">{error}</p> : null}
