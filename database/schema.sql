@@ -8,4 +8,7 @@ CREATE INDEX IF NOT EXISTS products_featured_idx ON products(featured) WHERE sta
 CREATE INDEX IF NOT EXISTS products_keywords_idx ON products USING gin(keywords);
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text NOT NULL,consent_at timestamptz NOT NULL,consent_source text NOT NULL DEFAULT 'website',status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','unsubscribed')),confirmation_token_hash text,unsubscribe_token_hash text,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE UNIQUE INDEX IF NOT EXISTS newsletter_email_lower_unique ON newsletter_subscribers (lower(email));
+-- Anonymous website traffic counters; visitor IDs are random browser-generated identifiers.
+CREATE TABLE IF NOT EXISTS site_visitor_stats (visitor_id text PRIMARY KEY, first_seen timestamptz NOT NULL DEFAULT now(), last_seen timestamptz NOT NULL DEFAULT now(), page_views bigint NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS site_visitor_stats_last_seen_idx ON site_visitor_stats(last_seen);
 INSERT INTO brands (slug,display_name,description,theme) VALUES ('teeloom','TeeLoom','تصاميم تيشيرتات عصرية مستقلة','{"primary":"#202020","accent":"#F28B32"}'),('mohand-osman','Mohand Osman','كتب وأعمال أدبية','{"primary":"#1C3451","accent":"#EEE2CE"}') ON CONFLICT (slug) DO NOTHING;
