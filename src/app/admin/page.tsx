@@ -8,6 +8,7 @@ import { DeleteProductButton } from "@/components/delete-product-button";
 import { TshirtColorOptionsField } from "@/components/tshirt-color-options-field";
 import { ProductBrandSelector } from "@/components/product-brand-selector";
 import { getLocale } from "@/lib/locale";
+import { getAdminStats, formatBytes } from "@/lib/admin-stats";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ export async function generateMetadata(){return {title:(await getLocale())==="en
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string }> }) {
   const locale=await getLocale(); const en=locale==="en";
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
-  const [products, params] = await Promise.all([listAdminProducts(), searchParams]);
+  const [products, params, stats] = await Promise.all([listAdminProducts(), searchParams, getAdminStats()]);
   const validationMessages: Record<string, { ar: string; en: string }> = {
     title: { ar: "أدخل اسم الكتاب بالعربية أو الإنجليزية.", en: "Enter the book title in Arabic or English." },
     title_length: { ar: "اسم المنتج أطول من الحد المسموح (180 حرفاً).", en: "The product title exceeds 180 characters." },
@@ -40,6 +41,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     {params.booksSeoDone !== undefined ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en ? ("SEO regenerated for " + params.booksSeoDone + " books. Failed: " + (params.booksSeoFailed || "0") + ".") : ("تمت إعادة إنشاء SEO لعدد " + params.booksSeoDone + " كتاب. تعذّر: " + (params.booksSeoFailed || "0") + ".")}{params.booksSeoFailedSlugs ? " " + (en ? "Failed slugs: " : "معرّفات الكتب التي تعذّر تحديثها: ") + params.booksSeoFailedSlugs : ""}</p> : null}
     {params.seoBatchDone ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?("SEO generation completed for "+params.seoBatchDone+" published products. Existing product content and publication status were preserved.") : ("اكتمل إنشاء SEO لعدد "+params.seoBatchDone+" من المنتجات المنشورة. تم الحفاظ على محتوى المنتجات وحالة النشر كما هي.")}</p> : null}
     {params.seoBatchError ? <p role="alert" className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{params.seoBatchError} {en?("Completed before the stop: "+(params.completed||"0")+". Failed product: "+(params.failed||"unknown")):("عدد المنتجات التي اكتملت قبل التوقف: "+(params.completed||"0")+". المنتج الذي توقف عنده: "+(params.failed||"غير معروف"))}</p> : null}
+    <section aria-label={en?"Website statistics":"إحصائيات الموقع"} className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <article className="rounded-2xl border border-[var(--line)] bg-white p-5 md:col-span-2">
+        <div className="flex items-start justify-between gap-4"><div><p className="text-sm text-[var(--muted)]">{en?"Current object storage usage":"المساحة المستخدمة حاليًا"}</p><p className="mt-2 text-2xl font-black">{stats.storageUsed===null?(en?"Unavailable":"غير متاح"):formatBytes(stats.storageUsed)} <span className="text-sm font-medium text-[var(--muted)]">/ 5 GB</span></p></div><span className="rounded-full bg-[var(--surface)] px-3 py-1 text-xs">{en?"Neon image storage":"تخزين صور Neon"}</span></div>
+        <div className="mt-4 h-3 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--orange)]" style={{width:stats.storageUsed===null?"0%":Math.min(100,stats.storageUsed/stats.storageLimit*100)+"%"}}/></div>
+        <p className="mt-3 text-sm font-bold">{en?"Remaining: ":"المتبقي: "}{stats.storageUsed===null?(en?"Could not measure":"تعذر القياس"):formatBytes(Math.max(0,stats.storageLimit-stats.storageUsed))}</p>
+        <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{en?"Measured from the actual files in the showcase-images bucket. Reload this admin page to refresh.":"قياس مباشر من أحجام الملفات داخل مساحة صور الموقع. أعد تحميل لوحة الإدارة لتحديث القياس."}</p>
+      </article>
+      <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">{en?"Visitors online now":"الزوار الموجودون الآن"}</p><p className="mt-3 text-3xl font-black">{stats.onlineVisitors===null?"—":stats.onlineVisitors}</p><p className="mt-2 text-xs text-[var(--muted)]">{en?"Active in the last 2 minutes":"نشطون خلال آخر دقيقتين"}</p></article>
+      <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">{en?"Unique visitors tracked":"الزوار الفريدون المسجلون"}</p><p className="mt-3 text-3xl font-black">{stats.totalVisitors===null?"—":stats.totalVisitors}</p><p className="mt-2 text-xs text-[var(--muted)]">{en?"Since analytics was enabled":"منذ تفعيل الإحصائيات"}</p><div className="mt-4 border-t border-[var(--line)] pt-3"><p className="text-xs text-[var(--muted)]">{en?"Total page views":"إجمالي مشاهدات الصفحات"}</p><p className="mt-1 text-xl font-bold">{stats.pageViews===null?"—":stats.pageViews.toLocaleString(en?"en-US":"ar-EG")}</p></div></article>
+    </section>
     <section className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
       <div className="rounded-2xl border border-[var(--line)] bg-white p-6">
         <h2 className="text-xl font-black">{en?"Current products":"المنتجات الحالية"} ({products.length})</h2>
