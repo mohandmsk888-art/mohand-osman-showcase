@@ -19,6 +19,7 @@ function getVisitorId() {
 export function VisitorTracker() {
   const pathname = usePathname();
   useEffect(() => {
+    if (pathname.startsWith("/admin")) return;
     let stopped = false;
     const send = (pageView: boolean) => {
       const visitorId = getVisitorId();
