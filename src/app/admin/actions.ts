@@ -6,7 +6,7 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl, deleteProduct } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
-import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
+import { normalizeTshirtAudience, normalizeTshirtPhotos, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
 
 async function generateAndSaveProductSeo(slug: string) {
@@ -76,11 +76,12 @@ export async function updateProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
+  const shirtPhotos = normalizeTshirtPhotos({ men: { front: String(formData.get("shirt_men_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_men_model") || "").split("\n").filter(Boolean) }, women: { front: String(formData.get("shirt_women_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_women_model") || "").split("\n").filter(Boolean) }, children: { front: String(formData.get("shirt_children_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_children_model") || "").split("\n").filter(Boolean) } });
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
-    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
+    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience, shirtPhotos });
   } catch (error) {
     const dbError = error as { code?: string; message?: string };
     console.error("Admin product update failed", { slug, code: dbError?.code, message: dbError?.message });
@@ -113,6 +114,7 @@ export async function createProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
+  const shirtPhotos = normalizeTshirtPhotos({ men: { front: String(formData.get("shirt_men_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_men_model") || "").split("\n").filter(Boolean) }, women: { front: String(formData.get("shirt_women_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_women_model") || "").split("\n").filter(Boolean) }, children: { front: String(formData.get("shirt_children_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_children_model") || "").split("\n").filter(Boolean) } });
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
@@ -120,7 +122,7 @@ export async function createProductAction(formData: FormData) {
   if (amazonUrlRaw && !amazonUrl) redirect("/admin?error=amazon_url");
   if (images.some(x => !/^https:\/\//i.test(x))) redirect("/admin?error=image_url");
   try {
-    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
+    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience, shirtPhotos });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     redirect(code === "23505" ? "/admin?error=duplicate" : "/admin?error=save");
