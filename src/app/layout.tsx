@@ -3,6 +3,7 @@ import "./globals.css";
 import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { VisitorTracker } from "@/components/visitor-tracker";
 
 export async function generateMetadata(): Promise<Metadata> {
  const en = (await getLocale()) === "en";
@@ -19,6 +20,7 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
  const locale = await getLocale();
  const en = locale === "en";
  return <html lang={locale} dir={en ? "ltr" : "rtl"}><body>
+  <VisitorTracker />
   <header className="border-b border-[var(--line)] bg-white/80 backdrop-blur">
    <div className="container flex min-h-[76px] items-center justify-between gap-4">
     <Link href="/" className="shrink-0 text-lg font-black tracking-tight">MOHAND <span className="text-[var(--orange)]">OSMAN</span></Link>
