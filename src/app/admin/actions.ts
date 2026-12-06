@@ -76,7 +76,7 @@ export async function updateProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos({ men: { front: String(formData.get("shirt_men_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_men_model") || "").split("\n").filter(Boolean) }, women: { front: String(formData.get("shirt_women_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_women_model") || "").split("\n").filter(Boolean) }, children: { front: String(formData.get("shirt_children_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_children_model") || "").split("\n").filter(Boolean) } });
+  const shirtPhotos = normalizeTshirtPhotos(null);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
@@ -114,7 +114,7 @@ export async function createProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos({ men: { front: String(formData.get("shirt_men_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_men_model") || "").split("\n").filter(Boolean) }, women: { front: String(formData.get("shirt_women_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_women_model") || "").split("\n").filter(Boolean) }, children: { front: String(formData.get("shirt_children_front") || "").split("\n").filter(Boolean), model: String(formData.get("shirt_children_model") || "").split("\n").filter(Boolean) } });
+  const shirtPhotos = normalizeTshirtPhotos(null);
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
