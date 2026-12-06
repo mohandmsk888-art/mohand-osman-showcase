@@ -15,7 +15,7 @@ export type ProductSeoMetadata = {
 
 export type ShowcaseProduct = {
   slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
-  image_urls: string[]; tshirt_colors: TshirtColorId[]; tshirt_audience: TshirtAudience; amazon_url: string|null; category: string; featured: boolean;
+  image_urls: string[]; tshirt_colors: TshirtColorId[]; tshirt_audience: TshirtAudience; tshirt_photos: TshirtPhotoAssets; amazon_url: string|null; category: string; featured: boolean;
   brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null; keywords: string[]; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
