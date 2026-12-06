@@ -9,12 +9,14 @@ export function TshirtMockup({
   locale = "ar",
   showOptions = true,
   audience = "everyone",
+  photoUrl,
 }: {
   designUrl?: string | null;
   colors?: string[];
   locale?: "ar" | "en";
   showOptions?: boolean;
   audience?: "men" | "women" | "children" | "everyone";
+  photoUrl?: string;
 }) {
   const en = locale === "en";
   const available = normalizeTshirtColors(colors);
@@ -56,7 +58,13 @@ export function TshirtMockup({
   return (
     <div className="w-full">
       <div className="mx-auto flex aspect-[4/5] w-full max-w-[520px] items-center justify-center overflow-hidden rounded-2xl bg-[#f3f1ed] p-4 sm:p-6">
-        <svg viewBox="0 0 400 440" role="img" aria-label={en ? `${color.labelEn} ${isKids ? "children's" : isWomen ? "women's" : "men's"} regular-fit crew-neck T-shirt preview` : `معاينة تيشيرت ${isKids ? "أطفال" : isWomen ? "نسائي" : "رجالي"} برقبة دائرية باللون ${color.label}`} className="h-full w-full drop-shadow-xl">
+        {photoUrl ? (
+          <div className="relative flex h-full w-full items-center justify-center">
+            <img src={photoUrl} alt={en ? "TeeLoom T-shirt worn by a model" : "تيشيرت TeeLoom على شخص يرتديه"} className="h-full w-full object-contain" />
+            {designUrl ? <img src={designUrl} alt={en ? "T-shirt artwork preview" : "معاينة تصميم التيشيرت"} className="pointer-events-none absolute left-1/2 top-[37%] h-[25%] w-[24%] -translate-x-1/2 object-contain" /> : null}
+          </div>
+        ) : (
+        <svg viewBox="0 0 400 440" role="img" aria-label={en ? "T-shirt mockup" : "معاينة التيشيرت"} className="h-full w-full drop-shadow-xl">
           <defs>
             <linearGradient id={bodyShadeId} x1="0" y1="0" x2="1" y2=".12">
               <stop offset="0" stopColor="#000" stopOpacity=".19" />
@@ -91,6 +99,7 @@ export function TshirtMockup({
           <path d={isKids ? "M132 87 Q143 103 155 108 M268 87 Q257 103 245 108" : isWomen ? "M126 63 Q137 81 151 88 M274 63 Q263 81 249 88" : "M114 59 Q127 80 145 88 M286 59 Q273 80 255 88"} fill="none" stroke={stroke} strokeOpacity=".2" strokeWidth="1.6" />
           <path d={isKids ? "M133 344 Q200 359 267 344" : isWomen ? "M121 378 Q200 395 279 378" : "M113 381 Q200 398 287 381"} fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="1.2" />
         </svg>
+        )}
       </div>
       {showOptions ? (
         <div className="mt-5">
