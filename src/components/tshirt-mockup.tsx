@@ -30,12 +30,12 @@ function ModelPreview({
 
   // Each photo is framed independently so the shirt remains the visual focus.
   const photoPosition = isChild ? "50% 58%" : isWoman ? "50% 62%" : "50% 72%";
-  const photoScale = isChild ? "scale(1.36)" : isWoman ? "scale(1.28)" : "scale(1.22)";
+  const photoScale = "scale(1.6)";
   const artwork = isChild
-    ? { top: "39%", left: "31%", width: "38%", height: "27%" }
+    ? { top: "27%", left: "31%", width: "38%", height: "27%" }
     : isWoman
-      ? { top: "38%", left: "29%", width: "42%", height: "29%" }
-      : { top: "37%", left: "29%", width: "42%", height: "30%" };
+      ? { top: "27%", left: "29%", width: "42%", height: "29%" }
+      : { top: "27%", left: "29%", width: "42%", height: "30%" };
 
   return (
     <div className="flex min-w-0 flex-col items-center">
