@@ -1,13 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { getTshirtColor, normalizeTshirtColors } from "@/lib/tshirt-colors";
-
-const MODEL_PHOTOS = {
-  men: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=85",
-  women: "https://images.unsplash.com/photo-1789110520587-73ddefb5941d?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1200",
-  children: "https://images.unsplash.com/photo-1552873816-636e43209957?auto=format&fit=crop&fm=jpg&ixlib=rb-4.1.0&q=85&w=1200",
-} as const;
+import { TEELOOM_MODELS, type TeeLoomAudience } from "@/lib/teeloom-models";
 
 const MODEL_LABELS = {
   ar: { men: "رجال", women: "نساء", children: "أطفال" },
@@ -20,52 +16,62 @@ function ModelPreview({
   colorHex,
   en,
 }: {
-  audience: "men" | "women" | "children";
+  audience: TeeLoomAudience;
   designUrl?: string | null;
   colorHex: string;
   en: boolean;
 }) {
-  const isChild = audience === "children";
-  const isWoman = audience === "women";
-
-  // Each photo is framed independently so the shirt remains the visual focus.
-  const photoPosition = isChild ? "50% 58%" : isWoman ? "50% 62%" : "50% 72%";
-  const photoScale = "scale(1.6)";
-  const artwork = isChild
-    ? { top: "27%", left: "31%", width: "38%", height: "27%" }
-    : isWoman
-      ? { top: "27%", left: "29%", width: "42%", height: "29%" }
-      : { top: "27%", left: "29%", width: "42%", height: "30%" };
+  const model = TEELOOM_MODELS[audience];
 
   return (
     <div className="flex min-w-0 flex-col items-center">
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#f3f1ed]">
-        <img
-          src={MODEL_PHOTOS[audience]}
-          alt={en ? `Plain T-shirt model: ${MODEL_LABELS.en[audience]}` : `عارض تيشيرت سادة: ${MODEL_LABELS.ar[audience]}`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ objectPosition: photoPosition, transform: photoScale, transformOrigin: "center 62%" }}
-        />
-        {/* A subtle shirt-shaped tint lets the selected Amazon color read on the blank white tee. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35 mix-blend-multiply"
-          style={{
-            backgroundColor: colorHex,
-            clipPath: "polygon(28% 29%, 39% 25%, 44% 29%, 56% 29%, 61% 25%, 72% 29%, 91% 42%, 84% 59%, 74% 54%, 74% 82%, 26% 82%, 26% 54%, 16% 59%, 9% 42%)",
-          }}
-        />
-        {designUrl ? (
-          <img
-            src={designUrl}
-            alt={en ? "T-shirt design preview" : "معاينة تصميم التيشيرت"}
-            loading="lazy"
-            className="pointer-events-none absolute object-contain"
-            style={{ ...artwork, mixBlendMode: "multiply", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.12))" }}
-          />
-        ) : null}
+        {model.image ? (
+          <>
+            <Image
+              src={model.image}
+              alt={en ? `Plain T-shirt model: ${MODEL_LABELS.en[audience]}` : `عارض تيشيرت سادة: ${MODEL_LABELS.ar[audience]}`}
+              fill
+              sizes="(max-width: 640px) 100vw, 33vw"
+              className="object-cover"
+            />
+            {/*
+              The approved photograph remains untouched until a matching fabric
+              mask is available. This avoids color leaking onto skin/background.
+            */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ backgroundColor: colorHex, opacity: 0, mixBlendMode: "multiply" }}
+            />
+            {designUrl ? (
+              <img
+                src={designUrl}
+                alt={en ? "T-shirt design preview" : "معاينة تصميم التيشيرت"}
+                loading="lazy"
+                className="pointer-events-none absolute left-1/2 top-[31%] h-[30%] w-[42%] -translate-x-1/2 object-contain drop-shadow-sm"
+              />
+            ) : null}
+          </>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-5 text-center text-[#77736d]">
+            <div className="h-24 w-24 rounded-2xl border border-dashed border-[#b9b4ac] bg-white/60" />
+            <p className="text-sm font-semibold">
+              {en ? "Model photo is being prepared" : "صورة هذا النموذج قيد التجهيز"}
+            </p>
+            <p className="text-xs leading-5">
+              {en ? "A realistic local photo will appear here." : "ستظهر هنا صورة فوتوغرافية واقعية عند تجهيزها."}
+            </p>
+            {designUrl ? (
+              <img
+                src={designUrl}
+                alt={en ? "T-shirt design preview" : "معاينة تصميم التيشيرت"}
+                loading="lazy"
+                className="mt-1 max-h-24 max-w-[55%] object-contain"
+              />
+            ) : null}
+          </div>
+        )}
       </div>
       <p className="mt-2 text-sm font-bold">{MODEL_LABELS[en ? "en" : "ar"][audience]}</p>
     </div>
@@ -83,7 +89,7 @@ export function TshirtMockup({
   colors?: string[];
   locale?: "ar" | "en";
   showOptions?: boolean;
-  audience?: "men" | "women" | "children" | "everyone";
+  audience?: TeeLoomAudience | "everyone";
 }) {
   const en = locale === "en";
   const available = normalizeTshirtColors(colors);
