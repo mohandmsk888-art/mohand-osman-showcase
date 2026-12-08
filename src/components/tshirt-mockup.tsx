@@ -44,6 +44,9 @@ function ModelPreview({
                   backgroundColor: colorHex,
                   opacity: 0.82,
                   mixBlendMode: "multiply",
+                  // Masks are grayscale (white = fabric). CSS masks read alpha by default,
+                  // which would tint skin and background too, so read luminance instead.
+                  maskMode: "luminance",
                   maskImage: `url(${model.mask})`,
                   WebkitMaskImage: `url(${model.mask})`,
                   maskSize: "100% 100%",
@@ -91,19 +94,26 @@ export function TshirtMockup({
   locale = "ar",
   showOptions = true,
   audience = "everyone",
+  single = false,
+  previewAudience,
 }: {
   designUrl?: string | null;
   colors?: string[];
   locale?: "ar" | "en";
   showOptions?: boolean;
   audience?: TeeLoomAudience | "everyone";
+  /** Catalog cards show one model only; product pages show all three for "everyone". */
+  single?: boolean;
+  /** Model to show in single mode for an "everyone" product (e.g. the active catalog filter). */
+  previewAudience?: TeeLoomAudience;
 }) {
   const en = locale === "en";
   const available = normalizeTshirtColors(colors);
   const [selected, setSelected] = useState(available[0] || "black");
   const selectedColor = available.includes(selected as (typeof available)[number]) ? selected : available[0] || "black";
   const color = getTshirtColor(selectedColor) || getTshirtColor("black")!;
-  const audiences = audience === "everyone" ? ["men", "women", "children"] as const : [audience] as const;
+  const audiences: readonly TeeLoomAudience[] =
+    audience !== "everyone" ? [audience] : single ? [previewAudience ?? "men"] : ["men", "women", "children"];
   const canRecolor = audiences.every((item) => Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask));
 
   return (
