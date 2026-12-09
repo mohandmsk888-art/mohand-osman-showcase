@@ -1,13 +1,13 @@
 # TeeLoom men's model: review images
 
-**Review material only.** These files are here so the owner and ChatGPT can look at the work directly from GitHub. They are **not** site assets, are not referenced by the site, and must **not** be moved into `public/`.
+**Review archive.** The owner approved the men's model image for commercial use on 2026-12-10. The production copies now live under `public/images/teeloom/models/`; this folder remains a record of the review process.
 
 ## Licence and source status (read first)
-- **Candidate model photo:** supplied by the repo owner (prepared by ChatGPT). **Its original source and commercial licence are NOT verified.** Whether it is AI-generated or stock is **not known**. No commercial-use licence is assumed. Everything below that shows the photo (files 01-14) is derived from it and carries the same unverified status.
-- **Mask:** the owner's mask, refined by Claude (GrabCut and geometric fixes) to follow the fabric edge. It is derived from the unverified photo.
+- **Candidate model photo:** approved by the repository owner for commercial use on 2026-12-10. The original creation/source details have not been independently verified. Production uses the 1600x2000 JPEG preview as `public/images/teeloom/models/men.jpg`; see `public/images/teeloom/models/LICENSES.md`.
+- **Mask:** the owner's mask, refined by Claude (GrabCut and geometric fixes) to follow the fabric edge. The matching production copy is `public/images/teeloom/models/men-mask.png`.
 - **Test design** (yellow disc, "TEST DESIGN / PRINT PREVIEW"): made by Claude for these tests only. It is not a TeeLoom product design.
 - **Screenshots and renders:** produced by Claude from local copies of the photo and mask, in Chromium and with the renderer in `src/lib/teeloom-render.ts`.
-- This repo is public. The full-resolution photo (`men.webp`) is deliberately **not** included, only downscaled review previews, until the source and licence are documented.
+- The production JPEG is 1600x2000 and is paired with the matching 1600x2000 mask. The owner-approved asset is documented in `public/images/teeloom/models/LICENSES.md`.
 
 ## Preview images (renders and screenshots, not final assets)
 | File | What it shows |
@@ -29,10 +29,10 @@
 
 The catalog and "everyone" screenshots were taken without the site's Tailwind CSS, so the fallback card styling there is not what the site shows.
 
-## Asset-grade file (needed by the code, kept here for the mask only)
+## Source files retained for review
 | File | What it is |
 |---|---|
-| `15_mask_men-mask_after_fix.png` | The refined fabric mask (1600x2000, grayscale, white = fabric). Derived from the unverified photo. |
+| `15_mask_men-mask_after_fix.png` | The refined fabric mask (1600x2000, grayscale, white = fabric). Derived from the owner-approved photo. |
 
 ## Not available
 - No screenshots of the site **before** the earlier code changes exist: the Vercel preview was not reachable from the author's environment, so no "old site" shots were taken. The only before / after pair is the photo crop (file 08).
