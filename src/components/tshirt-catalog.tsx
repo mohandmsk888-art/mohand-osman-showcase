@@ -41,7 +41,7 @@ export function TshirtCatalog({ products, locale }: { products: ShowcaseProduct[
       </div>
       {visibleProducts.length ? (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => <ProductCard key={product.slug} product={product} locale={locale} />)}
+          {visibleProducts.map((product) => <ProductCard key={product.slug} product={product} locale={locale} previewAudience={category === "all" ? undefined : category} />)}
         </div>
       ) : (
         <div className="mt-8 rounded-2xl border border-[var(--line)] bg-white p-8 text-center">
