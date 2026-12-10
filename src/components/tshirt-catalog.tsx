@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import ProductCard from "@/components/product-card";
 import type { ShowcaseProduct, TshirtAudience } from "@/lib/products";
 
-type Category = "all" | "men" | "women" | "children";
+type Category = "all" | "men" | "women" | "children" | "unisex";
 
 export function TshirtCatalog({ products, locale }: { products: ShowcaseProduct[]; locale: "ar" | "en" }) {
   const en = locale === "en";
@@ -14,11 +14,12 @@ export function TshirtCatalog({ products, locale }: { products: ShowcaseProduct[
     { id: "men", ar: "رجالي", en: "Men" },
     { id: "women", ar: "نسائي", en: "Women" },
     { id: "children", ar: "أطفال", en: "Kids" },
+    { id: "unisex", ar: "للجنسين", en: "Unisex" },
   ];
   const visibleProducts = useMemo(() => products.filter((product) => {
     if (category === "all") return true;
     const audience = product.tshirt_audience as TshirtAudience;
-    return audience === category || audience === "everyone";
+    return category === "unisex" ? audience === "everyone" : audience === category;
   }), [products, category]);
 
   return (
@@ -41,7 +42,7 @@ export function TshirtCatalog({ products, locale }: { products: ShowcaseProduct[
       </div>
       {visibleProducts.length ? (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => <ProductCard key={product.slug} product={product} locale={locale} previewAudience={category === "all" ? undefined : category} />)}
+          {visibleProducts.map((product) => <ProductCard key={product.slug} product={product} locale={locale} previewAudience={category === "all" || category === "unisex" ? undefined : category} />)}
         </div>
       ) : (
         <div className="mt-8 rounded-2xl border border-[var(--line)] bg-white p-8 text-center">
