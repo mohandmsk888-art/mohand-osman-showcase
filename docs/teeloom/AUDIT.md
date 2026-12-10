@@ -1,8 +1,8 @@
 # TeeLoom rebuild audit
 
-Status: initial source audit completed on 2026-12-10.
+Status: source audit and incremental TeeLoom fixes in progress (2026-12-10).
 Branch: `teeloom/rebuild-clean`.
-No production files, database rows, uploaded objects, or deployments were changed.
+Preview deployments were created for validation. No production deployment, database rows, or uploaded objects were changed.
 
 ## Existing data contract
 
@@ -14,13 +14,14 @@ No production files, database rows, uploaded objects, or deployments were change
 
 ## Confirmed implementation issues
 
-1. **Audience assets are incomplete.** `src/lib/teeloom-models.ts` has a calibrated men's photo/mask/chest zone only. Women and children have null assets. The UI currently falls back to a placeholder message for those audiences.
+1. **Audience assets are incomplete.** `src/lib/teeloom-models.ts` has a calibrated men's photo/mask/chest zone only. Women and children have null assets. The preview now omits model cards when the required photo/mask pair is missing; no blank or fabricated model is rendered.
 2. **Current preview is tightly coupled to a canvas pixel renderer.** `tshirt-mockup.tsx` loads image/mask pairs, reads pixels, recolours the masked garment, and composites artwork. A CORS failure takes a separate flat-print fallback path. This makes preview output dependent on remote image-host CORS behavior.
 3. **The admin photo-assets field is not connected to the admin page.** `TshirtPhotoAssetsField` exists, but the admin forms do not render it. The current form instead asks for artwork upload and audience/colour fields.
 4. **Editing a shirt could clear saved photo assets.** Fixed on this branch: `updateProductAction` now loads and preserves the existing normalized photo URLs before updating. The admin form still does not expose editing these optional assets, but it no longer erases them.
 5. **Audience filtering needed a distinct Unisex category.** Fixed on this branch: the catalog now has an explicit Unisex filter, and Unisex products no longer appear under Men, Women, or Children filters. Existing stored value `everyone` is retained for backward compatibility.
 6. **Image-upload route accepts PNG without transforming its bytes.** The server validates the PNG signature and stores the original byte buffer. This is compatible with preserving source alpha; client-side preview and image component behavior still need a separate verification pass.
 7. **Colour options are a fixed internal list.** The product-specific selection is respected by the preview, but the available swatch list itself is not fetched/verified from Amazon. Admin instructions currently rely on the owner selecting only colours actually shown on the Amazon listing.
+8. **Preview colour state could persist between product slugs.** Fixed on this branch by keying TeeLoom preview instances to `product.slug` in the catalog card, product detail, and admin preview. Switching between products now remounts the preview and resets its selected colour to the first configured colour.
 
 ## Protected boundaries
 
@@ -41,4 +42,8 @@ No production files, database rows, uploaded objects, or deployments were change
 
 ## Verification status
 
-This is a source-level audit only. No TypeScript, lint, build, browser, database, or deployment test has been run in this audit step.
+- Vercel Preview for commit `b7d86571cd596080923820302141c2c8964b3903` reached `READY`; Next.js compilation, lint/type validation, and static-page generation completed.
+- Preview `/tshirts`, `/books`, and `/admin/login` returned HTTP 200. The books page rendered existing book content.
+- The public catalog currently has no published TeeLoom products, so product-card/model-canvas browser verification remains pending.
+- A later Vercel Preview for the color-state reset commit is queued and still requires a final status check.
+- GitHub Actions passed on the initial photo-preservation commit; a separate Actions run for the latest head has not been verified.
