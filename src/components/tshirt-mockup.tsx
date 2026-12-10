@@ -275,23 +275,30 @@ export function TshirtMockup({
   const [selected, setSelected] = useState(available[0] || "black");
   const selectedColor = available.includes(selected as (typeof available)[number]) ? selected : available[0] || "black";
   const color = getTshirtColor(selectedColor) || getTshirtColor("black")!;
-  const audiences: readonly TeeLoomAudience[] =
+  const requestedAudiences: readonly TeeLoomAudience[] =
     audience !== "everyone"
       ? [audience]
       : single
         ? [previewAudience ?? "men"]
-        : (["men", "women", "children"] as const).filter(
-            (item) => Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask),
-          );
-  const canRecolor = audiences.every((item) => Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask));
+        : ["men", "women", "children"];
+  const audiences = requestedAudiences.filter((item) =>
+    Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask),
+  );
+  const canRecolor = audiences.length > 0;
 
   return (
     <div className="w-full">
-      <div className={audiences.length === 1 ? "mx-auto max-w-[520px]" : "grid grid-cols-1 gap-4 sm:grid-cols-3"}>
-        {audiences.map((item) => (
-          <ModelPreview key={item} audience={item} designUrl={designUrl} colorHex={color.hex} en={en} />
-        ))}
-      </div>
+      {audiences.length ? (
+        <div className={audiences.length === 1 ? "mx-auto max-w-[520px]" : "grid grid-cols-1 gap-4 sm:grid-cols-3"}>
+          {audiences.map((item) => (
+            <ModelPreview key={item} audience={item} designUrl={designUrl} colorHex={color.hex} en={en} />
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-xl border border-dashed border-[var(--line)] px-4 py-5 text-center text-sm leading-6 text-[var(--muted)]">
+          {en ? "A realistic model preview is not available for this audience yet." : "لا تتوفر معاينة واقعية لهذه الفئة حتى الآن."}
+        </p>
+      )}
       {showOptions ? (
         <div className="mt-5">
           <p className="mb-3 text-sm font-bold">{en ? "Available colors" : "الألوان المتاحة"}</p>
