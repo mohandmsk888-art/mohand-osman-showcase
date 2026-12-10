@@ -6,7 +6,7 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl, deleteProduct } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
-import { normalizeTshirtAudience, normalizeTshirtPhotos, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
+import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
 
 async function generateAndSaveProductSeo(slug: string) {
@@ -114,7 +114,6 @@ export async function createProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = brand === "teeloom" ? "men" : normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos(null);
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
@@ -122,7 +121,7 @@ export async function createProductAction(formData: FormData) {
   if (amazonUrlRaw && !amazonUrl) redirect("/admin?error=amazon_url");
   if (images.some(x => !/^https:\/\//i.test(x))) redirect("/admin?error=image_url");
   try {
-    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience, shirtPhotos });
+    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     redirect(code === "23505" ? "/admin?error=duplicate" : "/admin?error=save");
