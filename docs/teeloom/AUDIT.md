@@ -45,5 +45,6 @@ Preview deployments were created for validation. No production deployment, datab
 - Vercel Preview for commit `b7d86571cd596080923820302141c2c8964b3903` reached `READY`; Next.js compilation, lint/type validation, and static-page generation completed.
 - Preview `/tshirts`, `/books`, and `/admin/login` returned HTTP 200. The books page rendered existing book content.
 - The public catalog currently has no published TeeLoom products, so product-card/model-canvas browser verification remains pending.
-- A later Vercel Preview for the color-state reset commit is queued and still requires a final status check.
+- Vercel Preview for commit `17faf73bbad55f948bac2d67db73b1ef3c48b3ec` reached `READY`; compilation, lint/type validation, and all 13 static-page generation steps completed.
+- The protected draft preview route redirects unauthenticated requests to the admin login; the model canvas therefore has not yet been browser-tested against the draft product.
 - GitHub Actions passed on the initial photo-preservation commit; a separate Actions run for the latest head has not been verified.
