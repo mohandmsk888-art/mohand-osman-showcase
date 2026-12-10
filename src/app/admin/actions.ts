@@ -76,7 +76,12 @@ export async function updateProductAction(formData: FormData) {
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos(null);
+  const existingProduct = await getAdminProduct(slug);
+  if (!existingProduct) redirect("/admin?error=notfound");
+  // Preserve existing audience photo URLs when editing a product. The form does not
+  // currently expose these optional assets, so replacing them with an empty object
+  // here would silently erase saved data.
+  const shirtPhotos = normalizeTshirtPhotos(existingProduct.tshirt_photos);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }

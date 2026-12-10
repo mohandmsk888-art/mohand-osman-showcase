@@ -57,7 +57,7 @@ export default async function AdminProductPreview({ params }: { params: Promise<
             {product.image_urls[0] ? <img src={product.image_urls[0]} alt={title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-6xl font-black text-[#1c3451]">MO</div>}
           </div>
         ) : (
-          <TshirtMockup designUrl={product.image_urls[0]} colors={product.tshirt_colors} locale={locale} audience={product.tshirt_audience} />
+          <TshirtMockup key={product.slug} designUrl={product.image_urls[0]} colors={product.tshirt_colors} locale={locale} audience={product.tshirt_audience} />
         )}
 
         <div>
