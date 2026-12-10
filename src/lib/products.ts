@@ -145,7 +145,7 @@ export async function getPublishedProduct(slug:string): Promise<ShowcaseProduct|
  if(!result.rows[0])return null;return mapProduct(result.rows[0]);
 }
 export function normalizeTshirtAudience(value: unknown): TshirtAudience {
- return value === "men" || value === "women" || value === "children" ? value : "everyone";
+ return value === "men" || value === "women" || value === "children" || value === "everyone" ? value : "men";
 }
 export function verifiedAmazonUrl(value:string|null):string|null {
  if(!value)return null;
