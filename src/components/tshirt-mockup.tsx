@@ -279,7 +279,13 @@ export function TshirtMockup({
   const selectedColor = available.includes(selected as (typeof available)[number]) ? selected : available[0] || "black";
   const color = getTshirtColor(selectedColor) || getTshirtColor("black")!;
   const audiences: readonly TeeLoomAudience[] =
-    audience !== "everyone" ? [audience] : single ? [previewAudience ?? "men"] : ["men", "women", "children"];
+    audience !== "everyone"
+      ? [audience]
+      : single
+        ? [previewAudience ?? "men"]
+        : (["men", "women", "children"] as const).filter(
+            (item) => Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask),
+          );
   const canRecolor = audiences.every((item) => Boolean(TEELOOM_MODELS[item].image && TEELOOM_MODELS[item].mask));
 
   return (
