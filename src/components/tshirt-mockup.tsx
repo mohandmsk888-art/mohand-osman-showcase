@@ -35,7 +35,7 @@ export function TshirtMockup({
             viewBox="0 0 600 620"
             role="img"
             aria-label={en ? "Plain solid-color front view of a T-shirt with the selected artwork" : "معاينة تيشيرت سادة بلون موحد من الأمام مع التصميم المختار"}
-            className="relative z-[1] mx-auto block h-auto w-full max-w-[520px] drop-shadow-[0_22px_22px_rgba(26,29,34,0.16)]"
+            className="relative z-[1] mx-auto block h-auto w-full max-w-[520px]"
           >
             <defs>
               <clipPath id={clipId}>
@@ -43,10 +43,7 @@ export function TshirtMockup({
               </clipPath>
             </defs>
 
-            <ellipse cx="300" cy="555" rx="190" ry="18" fill="#343434" opacity=".10" />
             <path d={GARMENT} fill={fabric} />
-            {/* A clean neck opening, without visible ribbing or stitch lines. */}
-            <path d="M230 94 C245 121 263 136 300 136 C337 136 355 121 370 94 C354 125 337 145 300 145 C263 145 246 125 230 94 Z" fill="#dedbd5" opacity=".0" />
             <g clipPath={`url(#${clipId})`}>
               {designUrl ? (
                 <image
