@@ -75,7 +75,8 @@ export async function updateProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
-  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
+  const existingProduct = await getAdminProduct(slug);
+  const shirtAudience = existingProduct?.brand_slug === "teeloom" ? "men" : normalizeTshirtAudience(formData.get("shirt_audience"));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
@@ -112,7 +113,7 @@ export async function createProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
-  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
+  const shirtAudience = brand === "teeloom" ? "men" : normalizeTshirtAudience(formData.get("shirt_audience"));
   const shirtPhotos = normalizeTshirtPhotos(null);
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
