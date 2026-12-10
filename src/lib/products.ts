@@ -119,9 +119,9 @@ export async function updateProductDetails(input:{slug:string;title:string;title
  if(current.rows[0].status==="published" && (!verifiedAmazonUrl(input.amazonUrl) || input.images.length===0 || input.images.some(url=>!url.startsWith("https://")) || (current.rows[0].product_type==="tshirt" && input.shirtColors.length===0))) throw new Error("Published products need a valid Amazon URL, image, and selected shirt colors");
  const result=await db.query(
   `UPDATE products SET title=$1,title_en=$2,short_description=$3,short_description_en=$4,amazon_url=$5,image_urls=$6::jsonb,
-   tshirt_details=CASE WHEN product_type='tshirt' THEN COALESCE(tshirt_details,'{}'::jsonb) || jsonb_build_object('colors',$8::jsonb,'audience',$9::text,'photos',$10::jsonb) ELSE tshirt_details END,
+   tshirt_details=CASE WHEN product_type='tshirt' THEN COALESCE(tshirt_details,'{}'::jsonb) || jsonb_build_object('colors',$8::jsonb,'audience',$9::text) ELSE tshirt_details END,
    updated_at=now() WHERE slug=$7 RETURNING id`,
-  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug,JSON.stringify(input.shirtColors),input.shirtAudience,JSON.stringify(input.shirtPhotos)]
+  [input.title,input.titleEn || null,input.description,input.descriptionEn || null,input.amazonUrl,JSON.stringify(input.images),input.slug,JSON.stringify(input.shirtColors),input.shirtAudience]
  );
  if(!result.rowCount)throw new Error("Product not found");
 }
