@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listPublishedProducts, type TshirtAudience } from "@/lib/products";
+import { listPublishedProducts } from "@/lib/products";
 import { getLocale } from "@/lib/locale";
 import { TshirtCatalog } from "@/components/tshirt-catalog";
 
@@ -20,7 +20,7 @@ export default async function Shirts({ searchParams }: { searchParams: Promise<{
   const en = locale === "en";
   const params = await searchParams;
   const requested = params.audience;
-  const audience: TshirtAudience = requested === "women" || requested === "children" ? requested : "men";
+  const audience: "men" | "women" | "children" = requested === "women" || requested === "children" ? requested : "men";
   const labels = {
     men: en ? "Men" : "الرجال",
     women: en ? "Women" : "النساء",
