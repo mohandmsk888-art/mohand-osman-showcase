@@ -6,7 +6,7 @@ import { createAdminSession, clearAdminSession, isAdminAuthenticated } from "@/l
 import { createDraftProduct, setProductStatus, updateProductDetails, verifiedAmazonUrl, deleteProduct } from "@/lib/products";
 import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
-import { normalizeTshirtAudience, normalizeTshirtPhotos, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
+import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
 
 async function generateAndSaveProductSeo(slug: string) {
@@ -75,13 +75,13 @@ export async function updateProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
-  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos(null);
+  const existingProduct = await getAdminProduct(slug);
+  const shirtAudience = existingProduct?.brand_slug === "teeloom" ? "men" : normalizeTshirtAudience(formData.get("shirt_audience"));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
     redirect("/admin?error=validation");
   }
   try {
-    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience, shirtPhotos });
+    await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch (error) {
     const dbError = error as { code?: string; message?: string };
     console.error("Admin product update failed", { slug, code: dbError?.code, message: dbError?.message });
@@ -113,8 +113,7 @@ export async function createProductAction(formData: FormData) {
   const amazonUrl = verifiedAmazonUrl(amazonUrlRaw);
   const images = String(formData.get("image_urls") || "").split("\n").map(x => x.trim()).filter(Boolean);
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
-  const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
-  const shirtPhotos = normalizeTshirtPhotos(null);
+  const shirtAudience = brand === "teeloom" ? "men" : normalizeTshirtAudience(formData.get("shirt_audience"));
   if (!title) redirect("/admin?error=title");
   if (title.length > 180 || titleEn.length > 180) redirect("/admin?error=title_length");
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) redirect("/admin?error=slug");
@@ -122,7 +121,7 @@ export async function createProductAction(formData: FormData) {
   if (amazonUrlRaw && !amazonUrl) redirect("/admin?error=amazon_url");
   if (images.some(x => !/^https:\/\//i.test(x))) redirect("/admin?error=image_url");
   try {
-    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience, shirtPhotos });
+    await createDraftProduct({ title, titleEn, slug, brand, productType, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     redirect(code === "23505" ? "/admin?error=duplicate" : "/admin?error=save");
