@@ -5,7 +5,7 @@ import type { ShowcaseProduct, TshirtAudience } from "@/lib/products";
 
 export function TshirtCatalog({ products, locale, audience = "men" }: { products: ShowcaseProduct[]; locale: "ar" | "en"; audience?: TshirtAudience }) {
   const en = locale === "en";
-  const audienceProducts = products.filter((product) => product.tshirt_audience === audience);
+  const audienceProducts = products.filter((product) => product.tshirt_audience === audience || product.tshirt_audience === "everyone");
   const audienceLabel = audience === "women" ? (en ? "women's" : "النسائية") : audience === "children" ? (en ? "children's" : "الأطفال") : (en ? "men's" : "الرجالية");
 
   return audienceProducts.length ? (
