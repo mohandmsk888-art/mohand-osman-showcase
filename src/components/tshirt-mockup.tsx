@@ -232,20 +232,17 @@ function ModelPreview({
 
   const label = en ? `Plain T-shirt model: ${MODEL_LABELS.en[audience]}` : `عارض تيشيرت سادة: ${MODEL_LABELS.ar[audience]}`;
 
+  // Never render an empty/fake model card when its approved photo or matching mask is absent.
+  if (!hasAssets) return null;
+
   return (
     <div className="flex min-w-0 flex-col items-center">
       <div ref={frameRef} className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#f3f1ed]">
-        {hasAssets && !failed ? (
+        {!failed ? (
           <canvas ref={canvasRef} role="img" aria-label={label} className="absolute inset-0 h-full w-full" />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-5 text-center text-[#77736d]">
-            <div className="h-24 w-24 rounded-2xl border border-dashed border-[#b9b4ac] bg-white/60" />
-            <p className="text-sm font-semibold">
-              {en ? "Realistic model photo is being prepared" : "يجري تجهيز الصورة الفوتوغرافية الواقعية"}
-            </p>
-            <p className="text-xs leading-5">
-              {en ? "This preview will appear after the local photo and fabric mask are ready." : "ستظهر المعاينة بعد تجهيز الصورة المحلية وقناع القماش المطابق."}
-            </p>
+          <div className="absolute inset-0 flex items-center justify-center px-5 text-center text-sm text-[#77736d]">
+            {en ? "The model preview could not be loaded." : "تعذر تحميل معاينة العارض."}
           </div>
         )}
       </div>
