@@ -76,7 +76,7 @@ export async function updateAffiliateProduct(input: {
   if (!amazon) throw new Error("Invalid Amazon URL");
   const result = await db.query(
     `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=$3,asin=$4,title=$5,title_en=$6,description=$7,description_en=$8,amazon_url=$9,image_url=$10,category=$11,subcategory=$12,updated_at=now() WHERE id=$13 RETURNING id`,
-    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory,input.id]
+    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
