@@ -8,8 +8,13 @@ export const runtime = "nodejs";
 function textValue(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function validSeo(value: unknown): value is ProductSeoMetadata {
   if (!value || typeof value !== "object") return false;
-  const data = value as Record<string, any>;
-  return Boolean(data.ar && data.en && typeof data.ar.title === "string" && typeof data.ar.description === "string" && Array.isArray(data.ar.keywords) && typeof data.en.title === "string" && typeof data.en.description === "string" && Array.isArray(data.en.keywords));
+  const data = value as Record<string, unknown>;
+  const ar = data.ar;
+  const en = data.en;
+  if (!ar || typeof ar !== "object" || !en || typeof en !== "object") return false;
+  const arData = ar as Record<string, unknown>;
+  const enData = en as Record<string, unknown>;
+  return typeof arData.title === "string" && typeof arData.description === "string" && Array.isArray(arData.keywords) && typeof enData.title === "string" && typeof enData.description === "string" && Array.isArray(enData.keywords);
 }
 
 export async function POST(request: Request) {
