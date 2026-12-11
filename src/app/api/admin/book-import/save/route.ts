@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
     // The affiliate schema has no dedicated author column, so preserve the author in the saved English description.
-    const affiliateDescription = author ? `By ${author}\\n\\n${description}` : description;
+    const affiliateDescription = author ? `By ${author}\n\n${description}` : description;
     await createAffiliateProduct({
       slug,
       section: "books",
