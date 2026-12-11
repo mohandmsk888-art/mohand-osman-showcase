@@ -57,6 +57,12 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
+function usableBookTitle(value: unknown): string {
+  let title = clean(value, 300);
+  title = title.replace(/^Amazon(?:\.com)?\s*[:|–—-]\s*/i, "").replace(/\s*[:|–—-]\s*Amazon(?:\.com)?$/i, "").trim();
+  if (!title || /^(?:amazon(?:\.com)?|online shopping(?: for electronics.*)?)$/i.test(title)) return "";
+  return title;
+}
 
 async function verifiedImageUrl(value: string): Promise<string> {
   const url = clean(value, 1000);
@@ -184,7 +190,7 @@ export async function POST(request: Request) {
 
     const jsonLd = fromJsonLd(html);
     const amazonFacts: Facts = {
-      title: clean(jsonLd.title || meta(html, "og:title") || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i) || htmlText(html, /<title[^>]*>([\s\S]*?)<\/title>/i), 300),
+      title: usableBookTitle(jsonLd.title || meta(html, "og:title") || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)),
       author: clean(jsonLd.author || meta(html, "author") || htmlText(html, /<a[^>]+class=["'][^"']*contributorNameID[^"']*["'][^>]*>([\s\S]*?)<\/a>/i), 180),
       description: clean(jsonLd.description || meta(html, "og:description") || meta(html, "description"), 4000),
       category: "",
@@ -236,7 +242,7 @@ export async function POST(request: Request) {
       fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
     }
 
-    const rawTitle = clean(generated.title, 180) || facts.title;
+    const rawTitle = usableBookTitle(generated.title) || facts.title;
     // Keep the main book title only; Amazon often appends a subtitle after a colon.
     const title = clean(rawTitle, 180);
     const author = clean(generated.author, 180) || facts.author;
