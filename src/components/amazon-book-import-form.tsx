@@ -1,0 +1,98 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import Link from "next/link";
+import { ImageUploadField } from "@/components/image-upload-field";
+import type { ProductSeoMetadata } from "@/lib/products";
+
+type ImportResult = {
+  asin: string; marketplace: string; amazonUrl: string; title: string; author: string; category: string;
+  description: string; image: string; seo: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string;
+  fieldsFound: { title: boolean; author: boolean; description: boolean; image: boolean };
+};
+
+function slugify(value: string) {
+  return value.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "new-book";
+}
+
+export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
+  const en = locale === "en";
+  const [amazonUrl, setAmazonUrl] = useState("");
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [slug, setSlug] = useState("");
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [category, setCategory] = useState("");
+  const [description, setDescription] = useState("");
+  const [seo, setSeo] = useState<ProductSeoMetadata | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function analyze(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setSuccess(""); setResult(null);
+    try {
+      const response = await fetch("/api/admin/book-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amazonUrl }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "تعذر تحليل رابط أمازون.");
+      const imported = data as ImportResult;
+      setResult(imported); setTitle(imported.title || ""); setAuthor(imported.author || "");
+      setCategory(imported.category || ""); setDescription(imported.description || "");
+      setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحليل الرابط."); }
+    finally { setBusy(false); }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!seo) return;
+    setSaving(true); setError(""); setSuccess("");
+    try {
+      const form = new FormData(event.currentTarget);
+      const images = String(form.get("image_urls") || "").split("\n").map(value => value.trim()).filter(Boolean);
+      const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author, category, description, slug, amazonUrl, images, seo }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
+      setSuccess(en ? "The book was saved as a draft. It has not been published." : "تم حفظ الكتاب كمسودة. لم يتم نشره.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ المسودة."); }
+    finally { setSaving(false); }
+  }
+
+  const seoKeywords = useMemo(() => seo?.en.keywords.join(", ") || "", [seo]);
+  return <div className="mt-6 grid gap-6">
+    <form onSubmit={analyze} className="rounded-2xl border border-[var(--line)] bg-white p-5">
+      <label className="block text-sm font-bold">{en ? "Amazon book URL" : "رابط الكتاب على أمازون"}
+        <input required type="url" value={amazonUrl} onChange={event => setAmazonUrl(event.target.value)} placeholder="https://www.amazon.com/dp/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" />
+      </label>
+      <p className="mt-2 text-xs leading-6 text-[var(--muted)]">{en ? "Use a direct product page URL. SiteStripe links are supported when they point directly to an Amazon product." : "استخدم رابط صفحة المنتج مباشرة. يمكن استخدام رابط SiteStripe إذا كان يفتح صفحة المنتج مباشرة."}</p>
+      <button type="submit" disabled={busy || !amazonUrl.trim()} className="btn btn-dark mt-4 w-full">{busy ? (en ? "Reading Amazon and generating content…" : "جارٍ قراءة أمازون وإنشاء المحتوى…") : (en ? "Extract book data and generate content" : "استخراج بيانات الكتاب وإنشاء المحتوى")}</button>
+    </form>
+
+    {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p> : null}
+    {success ? <div role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{success} <Link href="/admin" className="font-bold underline">{en ? "Return to admin" : "العودة إلى لوحة الإدارة"}</Link></div> : null}
+
+    {result && seo ? <form onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="kicker">REVIEW BEFORE SAVING</p><h2 className="mt-2 text-xl font-black">{en ? "Review imported book details" : "مراجعة بيانات الكتاب المستخرجة"}</h2></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">{en ? "Draft only" : "مسودة فقط"}</span></div>
+      <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
+      {!result.aiAvailable ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? "Cloudflare AI was not available or Amazon returned limited data. Review and complete every field manually before saving." : "الذكاء الاصطناعي غير متاح حاليًا أو أن أمازون أعادت بيانات محدودة. راجع الحقول وأكمل الناقص يدويًا قبل الحفظ."}</p> : <p className="text-sm text-green-700">{en ? "AI content generated. Please review all fields." : "تم إنشاء المحتوى بالذكاء الاصطناعي. يرجى مراجعة جميع الحقول."}</p>}
+      {result.fetchNote ? <p className="text-xs text-[var(--muted)]">{result.fetchNote}</p> : null}
+      {result.image ? <div className="flex items-center gap-4"><img src={result.image} alt="" className="h-28 w-20 rounded-lg border object-contain" /><p className="text-xs text-[var(--muted)]">{en ? "Amazon cover image found. You may upload your own KDP cover below." : "تم العثور على صورة الغلاف في أمازون. يمكنك رفع غلاف KDP الخاص بك أدناه."}</p></div> : null}
+      <label className="block text-sm font-bold">{en ? "English book title" : "عنوان الكتاب بالإنجليزية"}<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Author" : "المؤلف"}<input value={author} onChange={event => setAuthor(event.target.value)} maxLength={180} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Book category" : "تصنيف الكتاب"}<input value={category} onChange={event => setCategory(event.target.value)} maxLength={100} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Original English description" : "الوصف الإنجليزي الأصلي"}<textarea required value={description} onChange={event => setDescription(event.target.value)} maxLength={5000} rows={6} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Product page slug" : "معرّف رابط صفحة الكتاب"}<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={event => setSlug(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <div className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-black">{en ? "SEO review" : "مراجعة بيانات SEO"}</h3>
+        <label className="mt-3 block text-sm font-bold">{en ? "SEO title (English)" : "عنوان SEO بالإنجليزية"}<input value={seo.en.title} onChange={event => setSeo(current => current ? {...current,en:{...current.en,title:event.target.value}} : current)} dir="ltr" maxLength={180} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
+        <label className="mt-3 block text-sm font-bold">{en ? "SEO description (English)" : "وصف SEO بالإنجليزية"}<textarea value={seo.en.description} onChange={event => setSeo(current => current ? {...current,en:{...current.en,description:event.target.value}} : current)} dir="ltr" rows={3} maxLength={320} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
+        <label className="mt-3 block text-sm font-bold">{en ? "SEO keywords (English)" : "الكلمات المفتاحية SEO بالإنجليزية"}<textarea value={seoKeywords} onChange={event => setSeo(current => current ? {...current,en:{...current.en,keywords:event.target.value.split(",").map(item=>item.trim()).filter(Boolean)}} : current)} dir="ltr" rows={3} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
+        <details className="mt-4"><summary className="cursor-pointer text-sm font-bold">{en ? "View Arabic SEO" : "عرض SEO بالعربية"}</summary><div className="mt-3 grid gap-3"><p className="text-sm font-bold">{seo.ar.title}</p><p className="text-sm">{seo.ar.description}</p><p className="text-xs text-[var(--muted)]">{seo.ar.keywords.join("، ")}</p></div></details>
+      </div>
+      <div><h3 className="font-black">{en ? "Book cover image" : "صورة غلاف الكتاب"}</h3><ImageUploadField locale={locale} multiple={false} name="image_urls" hint={en ? "Upload the published KDP cover. The image can be added now or later." : "ارفع غلاف الكتاب المنشور في KDP. يمكنك إضافته الآن أو لاحقًا."} /></div>
+      <button type="submit" disabled={saving || !title.trim() || !description.trim()} className="btn btn-dark w-full">{saving ? (en ? "Saving draft…" : "جارٍ حفظ المسودة…") : (en ? "Save as draft for review" : "حفظ كمسودة للمراجعة")}</button>
+      <p className="text-center text-xs text-[var(--muted)]">{en ? "Nothing is published automatically. You remain in control of publishing." : "لن يتم نشر أي شيء تلقائيًا. أنت وحدك تتحكم في النشر."}</p>
+    </form> : null}
+  </div>;
+}
