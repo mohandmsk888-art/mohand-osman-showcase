@@ -44,8 +44,9 @@ export async function POST(request: Request) {
       imageUrl,
       category,
       subcategory: "",
+      seoMetadata: data.seo,
     });
-    return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: false, seoNote: "Affiliate book drafts currently do not store custom SEO metadata." });
+    return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: true });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     return NextResponse.json({ error: code === "23505" ? "معرّف الرابط مستخدم بالفعل. غيّره ثم حاول." : "تعذر حفظ الكتاب كمسودة. راجع البيانات وحاول مرة أخرى." }, { status: 500 });
