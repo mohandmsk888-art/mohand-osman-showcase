@@ -59,8 +59,8 @@ function htmlText(html: string, pattern: RegExp) {
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
 function classifyAmazonProduct(url: URL, facts: Facts): "book" | "not_book" | "unverified" {
   const pathLabel = decodeURIComponent(url.pathname).replace(/[-_]+/g, " ");
-  const explicitBookTerms = /\\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\\b/i.test(pathLabel);
-  const explicitNonBookTerms = /\\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\\b/i.test(pathLabel);
+  const explicitBookTerms = /\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\b/i.test(pathLabel);
+  const explicitNonBookTerms = /\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\b/i.test(pathLabel);
   const title = facts.title.toLowerCase();
   const category = facts.category.toLowerCase();
   const nonBookCategory = /musical instruments|electronics|computers|cell phones|clothing|shoes|home improvement|sports & outdoors|toys & games|automotive|office products/i.test(category);
