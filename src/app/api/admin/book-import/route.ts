@@ -57,11 +57,11 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
-async function fallbackBookData(isbn: string, titleHint = ""): Promise<Partial<Facts>> {
+async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
   const headers = { "User-Agent": "MohandOsmanBookImporter/1.0", "Accept": "application/json" };
   const isbn13 = isbn.length === 10 ? "978" + isbn : isbn;
   try {
-    const query = /^[0-9]{10,13}$/.test(isbn) ? "isbn:" + isbn13 : (titleHint ? "intitle:" + titleHint : "");
+    const query = /^[0-9]{10,13}$/.test(isbn) ? "isbn:" + isbn13 : "";
     const response = query ? await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(query), {
       headers, cache: "no-store", signal: AbortSignal.timeout(9000),
     }) : null;
@@ -78,10 +78,8 @@ async function fallbackBookData(isbn: string, titleHint = ""): Promise<Partial<F
     }
   } catch { /* Try Open Library below. */ }
   try {
-    const endpoint = /^[0-9]{10,13}$/.test(isbn)
-      ? "https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data"
-      : "https://openlibrary.org/search.json?title=" + encodeURIComponent(titleHint) + "&limit=1";
-    const response = titleHint || /^[0-9]{10,13}$/.test(isbn) ? await fetch(endpoint, {
+    const endpoint = "https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data";
+    const response = /^[0-9]{10,13}$/.test(isbn) ? await fetch(endpoint, {
       headers, cache: "no-store", signal: AbortSignal.timeout(9000),
     }) : null;
     if (response?.ok) {
@@ -111,7 +109,7 @@ function parseJson(raw: string): Record<string, unknown> {
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
-    const body = await request.json() as { amazonUrl?: string; titleHint?: string };
+    const body = await request.json() as { amazonUrl?: string };
     const amazonUrl = verifiedAmazonUrl(String(body.amazonUrl || "").trim());
     if (!amazonUrl) return NextResponse.json({ error: "أدخل رابطًا مباشرًا وصحيحًا من أحد متاجر Amazon المدعومة." }, { status: 400 });
     const parsedUrl = new URL(amazonUrl);
@@ -121,7 +119,7 @@ export async function POST(request: Request) {
     let html = "";
     let fetchNote = "";
     try {
-      const response = await fetch(amazonUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MohandShowcaseBookImporter/1.0)", "Accept-Language": "en-US,en;q=0.9" }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      const response = await fetch(amazonUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MohandShowcaseBookImporter/1.0)", "Accept-Language": "en-US,en;q=0.9" }, redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(15000) });
       if (response.ok) html = (await response.text()).slice(0, 1_500_000);
       else fetchNote = "Amazon did not return a readable product page.";
     } catch { fetchNote = "Amazon blocked or did not respond to automatic page reading."; }
@@ -135,14 +133,13 @@ export async function POST(request: Request) {
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
-    const titleHint = clean(body.titleHint || "", 180);
-    const catalogueFacts = await fallbackBookData(asin, titleHint);
+    const catalogueFacts = await fallbackBookData(asin);
     const facts: Facts = {
-      title: amazonFacts.title || catalogueFacts.title || titleHint,
+      title: amazonFacts.title || catalogueFacts.title || "",
       author: amazonFacts.author || catalogueFacts.author || "",
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
-      image: amazonFacts.image || catalogueFacts.image || "",
+      image: amazonFacts.image || catalogueFacts.image || `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`,
     };
     if (!amazonFacts.title && catalogueFacts.title) {
       fetchNote = [fetchNote, "Book details were recovered from a public book catalogue because Amazon did not return its product page."].filter(Boolean).join(" ");
