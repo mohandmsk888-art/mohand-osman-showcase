@@ -57,45 +57,53 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
+function isbn13From10(isbn: string): string {
+  if (!/^\d{9}[\dX]$/i.test(isbn)) return "";
+  const stem = "978" + isbn.slice(0, 9);
+  const sum = [...stem].reduce((total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
+  return stem + String((10 - (sum % 10)) % 10);
+}
+
 async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
-  const headers = { "User-Agent": "MohandOsmanBookImporter/1.0", "Accept": "application/json" };
-  const isbn13 = isbn.length === 10 ? "978" + isbn : isbn;
-  try {
-    const query = /^[0-9]{10,13}$/.test(isbn) ? "isbn:" + isbn13 : "";
-    const response = query ? await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(query), {
-      headers, cache: "no-store", signal: AbortSignal.timeout(9000),
-    }) : null;
-    if (response?.ok) {
+  if (!/^[0-9]{9}[0-9X]$/i.test(isbn) && !/^[0-9]{13}$/.test(isbn)) return {};
+  const headers = { "User-Agent": "MohandOsmanBookImporter/1.1", "Accept": "application/json" };
+  const isbnCandidates = Array.from(new Set([isbn, isbn.length === 10 ? isbn13From10(isbn) : isbn].filter(Boolean)));
+  for (const candidate of isbnCandidates) {
+    try {
+      const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent("isbn:" + candidate), {
+        headers, cache: "no-store", signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) continue;
       const payload = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; description?: string; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }> };
       const info = payload.items?.[0]?.volumeInfo;
-      if (info) return {
-        title: clean(info.title || "", 250),
-        author: clean((info.authors || []).join(", "), 180),
-        description: clean(info.description || "", 4000),
-        category: clean((info.categories || []).join(", "), 180),
-        image: clean(info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || "", 1000),
+      if (info?.title) {
+        const image = clean((info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || "").replace(/^http:/i, "https:"), 1000);
+        return {
+          title: clean(info.title, 250),
+          author: clean((info.authors || []).join(", "), 180),
+          description: clean(info.description || "", 4000),
+          category: clean((info.categories || []).join(", "), 180),
+          image,
+        };
+      }
+    } catch { /* Continue with the next ISBN and catalogue. */ }
+  }
+
+  for (const candidate of isbnCandidates) {
+    try {
+      const endpoint = "https://openlibrary.org/search.json?isbn=" + encodeURIComponent(candidate) + "&fields=title,author_name,subject,cover_i&limit=1";
+      const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) continue;
+      const payload = await response.json() as { docs?: Array<{ title?: string; author_name?: string[]; subject?: string[]; cover_i?: number }> };
+      const book = payload.docs?.[0];
+      if (book?.title) return {
+        title: clean(book.title, 250),
+        author: clean((book.author_name || []).join(", "), 180),
+        category: clean((book.subject || []).slice(0, 5).join(", "), 180),
+        image: book.cover_i ? "https://covers.openlibrary.org/b/id/" + book.cover_i + "-L.jpg" : "",
       };
-    }
-  } catch { /* Try Open Library below. */ }
-  try {
-    const endpoint = "https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data";
-    const response = /^[0-9]{10,13}$/.test(isbn) ? await fetch(endpoint, {
-      headers, cache: "no-store", signal: AbortSignal.timeout(9000),
-    }) : null;
-    if (response?.ok) {
-      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string }; notes?: string }> & { docs?: Array<{ title?: string; author_name?: string[]; subject?: string[]; cover_i?: number }> };
-      const searchBook = payload.docs?.[0];
-      if (searchBook) return { title: clean(searchBook.title || "", 250), author: clean((searchBook.author_name || []).join(", "), 180), category: clean((searchBook.subject || []).slice(0, 5).join(", "), 180), image: searchBook.cover_i ? "https://covers.openlibrary.org/b/id/" + searchBook.cover_i + "-L.jpg" : "" };
-      const book = payload["ISBN:" + isbn];
-      if (book) return {
-        title: clean(book.title || "", 250),
-        author: clean((book.authors || []).map((item) => item.name || "").filter(Boolean).join(", "), 180),
-        description: clean(typeof book.notes === "string" ? book.notes : "", 4000),
-        category: clean((book.subjects || []).slice(0, 5).map((item) => item.name || "").filter(Boolean).join(", "), 180),
-        image: clean(book.cover?.large || book.cover?.medium || "", 1000),
-      };
-    }
-  } catch { /* No public catalogue record was available. */ }
+    } catch { /* Try the next catalogue identifier. */ }
+  }
   return {};
 }
 
