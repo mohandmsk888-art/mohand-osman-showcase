@@ -47,6 +47,14 @@ function cleanKeywords(value: unknown): string[] {
 function metaDescription(value: string, max = 160): string {
   const normalized = cleanSourceString(value, 2000);
   if (normalized.length <= max) return normalized;
+  const sentences = normalized.match(/[^.!?]+[.!?]?/g)?.map(sentence => sentence.trim()).filter(Boolean) || [];
+  let complete = "";
+  for (const sentence of sentences) {
+    const candidate = complete ? complete + " " + sentence : sentence;
+    if (candidate.length > max) break;
+    complete = candidate;
+  }
+  if (complete.length >= 55) return complete;
   const slice = normalized.slice(0, max - 1);
   const boundary = slice.lastIndexOf(" ");
   return (boundary > max - 28 ? slice.slice(0, boundary) : slice).trimEnd() + "…";
