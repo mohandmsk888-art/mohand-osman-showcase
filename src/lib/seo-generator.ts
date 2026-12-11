@@ -137,8 +137,14 @@ Return only JSON in this shape:
     cache: "no-store",
     signal: AbortSignal.timeout(25000),
   });
+  const rawBody = await response.text();
   if (!response.ok) return null;
-  const payload = await response.json() as { success?: boolean; result?: { response?: string } };
+  let payload: { success?: boolean; result?: { response?: string } };
+  try {
+    payload = JSON.parse(rawBody) as typeof payload;
+  } catch {
+    return null;
+  }
   if (!payload.success || typeof payload.result?.response !== "string") return null;
   try {
     return parseModelResult(payload.result.response, input);
