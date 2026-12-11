@@ -30,7 +30,12 @@ function fromJsonLd(html: string): Partial<Facts> {
         const item = entry?.["@graph"] ? entry["@graph"] : [entry];
         for (const node of (Array.isArray(item) ? item : [item])) {
           if (!node || typeof node !== "object") continue;
-          const author = Array.isArray(node.author) ? node.author.map((a: any) => a.name).filter(Boolean).join(", ") : node.author?.name || node.author || "";
+          const authorValues: unknown[] = Array.isArray(node.author) ? node.author : [node.author];
+          const author = authorValues.map((value) => {
+            if (typeof value === "string") return value;
+            if (value && typeof value === "object" && "name" in value) return String(value.name || "");
+            return "";
+          }).filter(Boolean).join(", ");
           const image = Array.isArray(node.image) ? node.image[0] : node.image;
           const description = typeof node.description === "string" ? node.description : "";
           const title = typeof node.name === "string" ? node.name : "";
