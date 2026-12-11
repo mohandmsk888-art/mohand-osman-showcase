@@ -248,7 +248,7 @@ export async function POST(request: Request) {
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
-    const seo = await generateProductSeo({ slug: "book-import-preview", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [] });
+    const seo = await generateProductSeo({ slug: title ? "book-import-preview" : "", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [] });
     return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "تعذر تحليل رابط أمازون.";
