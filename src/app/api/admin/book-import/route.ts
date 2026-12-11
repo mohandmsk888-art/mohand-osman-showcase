@@ -12,12 +12,12 @@ function decode(value: string) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16))).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 }
 function meta(html: string, key: string) {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const patterns = [
-    new RegExp('<meta[^>]+(?:property|name)=[\"\\']' + escaped + '[\"\\'][^>]+content=[\"\\']([^\"\\']*)[\"\\'][^>]*>', "i"),
-    new RegExp('<meta[^>]+content=[\"\\']([^\"\\']*)[\"\\'][^>]+(?:property|name)=[\"\\']' + escaped + '[\"\\'][^>]*>', "i"),
-  ];
-  for (const pattern of patterns) { const match = html.match(pattern); if (match?.[1]) return decode(match[1]).trim(); }
+  for (const tag of html.match(/<meta\\b[^>]*>/gi) || []) {
+    const name = tag.match(/(?:property|name)\\s*=\\s*["']([^"']+)["']/i)?.[1];
+    if (name?.toLowerCase() !== key.toLowerCase()) continue;
+    const content = tag.match(/content\\s*=\\s*["']([^"']*)["']/i)?.[1];
+    if (content) return decode(content).trim();
+  }
   return "";
 }
 function fromJsonLd(html: string): Partial<Facts> {
