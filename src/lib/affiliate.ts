@@ -33,7 +33,7 @@ export function affiliateProductsEnabled() {
     && Boolean(process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim());
 }
 function tagFor(section: AffiliateSection) {
-  return section === "books" ? process.env.AMAZON_ASSOCIATES_TAG?.trim() : process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim();
+  return section === "books" ? (process.env.AMAZON_ASSOCIATES_TAG?.trim() || "mohandosmanst-20") : process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim();
 }
 export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "amazon_url">): string | null {
   const verified = verifiedAmazonUrl(product.amazon_url);
