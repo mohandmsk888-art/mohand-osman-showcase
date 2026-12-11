@@ -112,7 +112,9 @@ export async function POST(request: Request) {
       fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
     }
 
-    const title = clean(generated.title, 180) || facts.title;
+    const rawTitle = clean(generated.title, 180) || facts.title;
+    // Keep the main book title only; Amazon often appends a subtitle after a colon.
+    const title = clean(rawTitle.split(/[:：]/, 1)[0], 180);
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
