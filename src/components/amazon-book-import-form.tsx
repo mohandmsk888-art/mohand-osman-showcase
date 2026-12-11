@@ -55,7 +55,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author, category, description, slug, amazonUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
-      setSuccess(en ? "The book was saved as a draft. It has not been published." : "تم حفظ الكتاب كمسودة. لم يتم نشره.");
+      setSuccess(data.seoSaved === false ? (en ? "The book was saved as a draft, but SEO could not be stored. You can regenerate SEO from the admin dashboard." : "تم حفظ الكتاب كمسودة، لكن تعذر حفظ بيانات SEO. يمكنك إعادة إنشائها من لوحة الإدارة.") : (en ? "The book was saved as a draft. It has not been published." : "تم حفظ الكتاب كمسودة. لم يتم نشره."));
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ المسودة."); }
     finally { setSaving(false); }
   }
