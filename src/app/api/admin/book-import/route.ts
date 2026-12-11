@@ -124,10 +124,36 @@ async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
 }
 
 function parseJson(raw: string): Record<string, unknown> {
-  const text = raw.replace(/^\s*\x60{3}(?:json)?/i, "").replace(/\x60{3}\s*$/, "").trim();
-  const start = text.indexOf("{"); const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("AI response was not valid JSON");
-  return JSON.parse(text.slice(start, end + 1));
+  const text = raw.replace(/\x60{3}(?:json)?/gi, "").trim();
+  // Models sometimes add prose or a second JSON block after the requested object.
+  // Parse the first complete JSON object instead of greedily joining first/last braces.
+  for (let start = text.indexOf("{"); start >= 0; start = text.indexOf("{", start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < text.length; index++) {
+      const char = text[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') inString = true;
+      else if (char === "{") depth++;
+      else if (char === "}") {
+        depth--;
+        if (depth === 0) {
+          try {
+            const parsed: unknown = JSON.parse(text.slice(start, index + 1));
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+          } catch { /* Try the next object in the model response. */ }
+          break;
+        }
+      }
+    }
+  }
+  throw new Error("AI response did not contain a valid JSON object");
 }
 
 export async function POST(request: Request) {
