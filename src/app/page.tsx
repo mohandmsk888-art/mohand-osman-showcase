@@ -2,6 +2,8 @@ import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import { listPublishedProducts, type ShowcaseProduct } from "@/lib/products";
 import { getLocale } from "@/lib/locale";
+import { listAffiliateProducts } from "@/lib/affiliate";
+import { AffiliateHomeSections } from "@/components/affiliate-home-sections";
 export const dynamic = "force-dynamic";
 function ProductSection({items,label,title,href,emptyText,theme,locale}:{items:ShowcaseProduct[];label:string;title:string;href:string;emptyText:string;theme:"shirt"|"book";locale:"ar"|"en"}) {
  const en=locale==="en";
@@ -9,7 +11,7 @@ function ProductSection({items,label,title,href,emptyText,theme,locale}:{items:S
 }
 export default async function Home(){
  const locale=await getLocale(); const en=locale==="en";
- const [allShirts,books]=await Promise.all([listPublishedProducts("teeloom"),listPublishedProducts("mohand-osman")]); const shirts=allShirts.filter(product=>product.tshirt_audience==="men" || product.tshirt_audience==="everyone");
+ const [allShirts,books,affiliateBooks,affiliateProducts]=await Promise.all([listPublishedProducts("teeloom"),listPublishedProducts("mohand-osman"),listAffiliateProducts("books"),listAffiliateProducts("products")]); const shirts=allShirts.filter(product=>product.tshirt_audience==="men" || product.tshirt_audience==="everyone");
  return <main>
  <section className="container py-16 md:py-24"><div className="mx-auto max-w-3xl text-center"><p className="kicker">{en?"A world of designs and words":"عالم من التصاميم والكلمات"}</p><h1 className="title mt-5">{en?<>Discover what I <span className="text-[var(--orange)]">create</span></>:<>اكتشف ما <span className="text-[var(--orange)]">أصنعه</span></>}</h1><p className="mx-auto mt-5 max-w-xl text-base leading-8 text-[var(--muted)]">{en?"Wearable designs and books that share ideas. Two independent worlds under one name.":"تصاميم أرتديها، وكتب أشارك بها أفكاري. بوابتان مستقلتان تحت اسم واحد."}</p></div>
  <div className="mt-12 grid gap-5 md:grid-cols-2"><Link href="/tshirts" className="brand-card bg-[#202020] text-white"><div><span className="text-sm font-bold text-[#f28b32]">01 / STREETWEAR</span><h2 className="mt-4 text-4xl font-black">TeeLoom</h2><p className="mt-3 text-sm text-white/70">{en?"Modern t-shirt designs with an independent spirit.":"تصاميم تيشيرتات بروح عصرية مستقلة."}</p></div><span className="font-bold text-[#f28b32]">{en?"Explore designs →":"استكشف التصاميم ←"}</span></Link><Link href="/books" className="brand-card bg-[#eee2ce] text-[#1c3451]"><div><span className="text-sm font-bold">02 / BOOKS & IDEAS</span><h2 className="mt-4 text-4xl font-black">Mohand Osman</h2><p className="mt-3 text-sm text-[#1c3451]/70">{en?"Books, ideas, and pages worth discovering.":"كتب وأفكار وصفحات تستحق الاكتشاف."}</p></div><span className="font-bold">{en?"Discover books →":"اكتشف الكتب ←"}</span></Link></div></section>
