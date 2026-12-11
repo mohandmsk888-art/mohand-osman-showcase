@@ -58,8 +58,8 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
       setSuccess(en
-        ? "The book was saved as a draft under Amazon affiliate books. It has not been published. Note: SEO fields are reviewed here but are not stored in the affiliate catalogue yet."
-        : "تم حفظ الكتاب كمسودة ضمن كتب أمازون بالعمولة. لم يتم نشره. ملاحظة: حقول SEO تُراجع هنا لكنها لا تُحفظ حاليًا في سجل كتب العمولة.");
+        ? "The book and its Arabic/English SEO metadata were saved as an unpublished draft under Amazon affiliate books."
+        : "تم حفظ الكتاب وبيانات SEO العربية والإنجليزية كمسودة ضمن كتب أمازون بالعمولة. لم يتم نشره.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ المسودة."); }
     finally { setSaving(false); }
   }
