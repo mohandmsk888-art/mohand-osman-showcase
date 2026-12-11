@@ -12,6 +12,7 @@ type SeoInput = {
   product_type: "book" | "tshirt";
   brand_slug: string;
   keywords: string[];
+  author?: string;
 };
 
 function isLikelyKeyboardNoise(value: string): boolean {
@@ -33,9 +34,28 @@ function cleanString(value: unknown, max: number): string {
   return cleanSourceString(value, max);
 }
 
+const SEO_STOPWORDS = new Set(["the","and","for","with","from","this","that","your","you","are","more","than","just","book","books","about","into","over","their","they","them","was","were","has","have","its","it's","a","an","of","to","in","on","at","by","is","as","or","be","it","we","our","me","my"]);
 function cleanKeywords(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return Array.from(new Set(value.filter((item): item is string => typeof item === "string").map(item => cleanSourceString(item, 80)).filter(Boolean))).slice(0, 15);
+  return Array.from(new Set(value.filter((item): item is string => typeof item === "string")
+    .map(item => cleanSourceString(item, 80))
+    .filter(item => {
+      const tokens = words(item);
+      return tokens.length > 0 && tokens.some(token => token.length >= 4 && !SEO_STOPWORDS.has(token));
+    }))).slice(0, 10);
+}
+function metaDescription(value: string, max = 160): string {
+  const normalized = cleanSourceString(value, 2000);
+  if (normalized.length <= max) return normalized;
+  const slice = normalized.slice(0, max - 1);
+  const boundary = slice.lastIndexOf(" ");
+  return (boundary > max - 28 ? slice.slice(0, boundary) : slice).trimEnd() + "…";
+}
+function meaningfulPhrases(value: string): string[] {
+  const tokens = words(value).filter(token => token.length >= 3 && !SEO_STOPWORDS.has(token));
+  const phrases: string[] = [];
+  for (let index = 0; index < tokens.length - 1; index++) phrases.push(tokens[index] + " " + tokens[index + 1]);
+  return phrases;
 }
 
 function words(value: string): string[] {
@@ -50,7 +70,7 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
   const arTitle = cleanString(input.title, 150) || cleanString(input.title_en, 150) || input.slug;
   const enTitle = cleanString(input.title_en, 150) || cleanString(input.title, 150) || input.slug;
   const arDescription = cleanString(input.description, 190);
-  const enDescription = cleanString(input.description_en, 190);
+  const enDescription = metaDescription(input.description_en || input.description || input.title_en || input.title, 160);
   const categoryAr = cleanString(input.category, 60);
   const productAr = input.product_type === "book" ? "كتاب" : "تيشيرت";
   const arKeywords = cleanKeywords([
@@ -61,11 +81,15 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
   ]);
   const enKeywords = cleanKeywords([
     enTitle,
-    input.product_type === "book" ? "book" : "t-shirt",
-    ...uniqueTerms(enTitle + " " + enDescription),
+    input.author || "",
+    input.category,
+    ...meaningfulPhrases(enTitle),
+    ...meaningfulPhrases(input.category),
+    ...uniqueTerms(enTitle + " " + (input.author || "") + " " + input.category + " " + (input.description_en || "")),
+    input.product_type === "tshirt" ? "t-shirt" : "",
   ]);
   const arMeta = [arTitle, arDescription, categoryAr ? "ضمن فئة " + categoryAr : ""].filter(Boolean).join(" — ").slice(0, 160);
-  const enMeta = [enTitle, enDescription, categoryAr ? categoryAr : ""].filter(Boolean).join(" — ").slice(0, 160);
+  const enMeta = enDescription || enTitle;
   return {
     ar: {
       title: arTitle.slice(0, 180),
@@ -99,7 +123,7 @@ function parseModelResult(raw: string, input: SeoInput): ProductSeoMetadata | nu
     },
     en: {
       title: cleanString(en.title, 180),
-      description: cleanString(en.description, 320),
+      description: metaDescription(cleanString(en.description, 500), 160),
       keywords: cleanKeywords(en.keywords),
       imageAlt: cleanString(en.imageAlt, 240),
     },
@@ -120,12 +144,13 @@ async function generateWithCloudflare(input: SeoInput): Promise<ProductSeoMetada
 
 Product type: ${input.product_type}
 Brand: ${input.brand_slug}
+Author: ${input.author || ""}
 Arabic title: ${input.title}
 English title: ${input.title_en || ""}
 Arabic description: ${input.description}
 English description: ${input.description_en || ""}
 Category: ${input.category}
-Do not use any previously saved keywords. Ignore accidental keyboard tests, random letter strings, placeholders, and text that is not a meaningful product fact. Derive every keyword only from the product title, category, and cleaned descriptions.
+Do not use any previously saved keywords. Ignore accidental keyboard tests, random letter strings, placeholders, and text that is not a meaningful product fact. Derive every keyword only from the product title, author, category, and cleaned descriptions. For English SEO, write one complete, natural description of 145-160 characters when facts permit; do not stop mid-sentence and do not merely repeat the title. Return 5-8 highly relevant search phrases, preferably 2-4 words each. Never use generic filler keywords such as book, books, are, more, than, just, with, the, or and. Do not invent topics or features.
 
 Return only JSON in this shape:
 {"ar":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"en":{"title":"...","description":"...","keywords":["..."],"imageAlt":"..."},"suggestedSlug":"short-english-slug"}`;
@@ -158,6 +183,7 @@ export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMet
     ...input,
     title: cleanSourceString(input.title, 500),
     title_en: cleanSourceString(input.title_en, 500) || null,
+    author: cleanSourceString(input.author || "", 180),
     description: cleanSourceString(input.description, 5000),
     description_en: cleanSourceString(input.description_en, 5000) || null,
     category: cleanSourceString(input.category, 120),
