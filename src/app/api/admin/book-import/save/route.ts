@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const data = await request.json() as Record<string, unknown>;
-    const title = textValue(data.title, 180).split(/[:：]/, 1)[0].trim();
+    const title = textValue(data.title, 180);
     const author = textValue(data.author, 180);
     const category = textValue(data.category, 100);
     const description = textValue(data.description, 5000);
