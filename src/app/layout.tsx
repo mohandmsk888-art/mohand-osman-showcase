@@ -35,7 +35,7 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
   <footer className="mt-12 border-t border-[var(--line)] bg-white">
    <div className="container grid gap-8 py-10 md:grid-cols-3">
     <div><div className="font-black">MOHAND OSMAN</div><p className="mt-2 text-sm leading-7 text-[var(--muted)]">{en ? "Two independent brands, one creative journey." : "علامتان مستقلتان، تجمعهما رحلة الإبداع."}</p></div>
-    <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm"><Link href="/tshirts">TeeLoom</Link><Link href="/books">{en ? "Books" : "الكتب"}</Link><Link href="/about">{en ? "About" : "عنّي"}</Link><Link href="/contact">{en ? "Contact" : "تواصل"}</Link></div>
+    <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm"><Link href="/tshirts">TeeLoom</Link><Link href="/books">{en ? "Books" : "الكتب"}</Link><Link href="/amazon-books">Amazon Books</Link><Link href="/amazon-products">Amazon Products</Link><Link href="/about">{en ? "About" : "عنّي"}</Link><Link href="/contact">{en ? "Contact" : "تواصل"}</Link></div>
     <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--muted)]"><Link href="/legal/privacy">{en ? "Privacy" : "الخصوصية"}</Link><Link href="/legal/terms">{en ? "Terms" : "الشروط"}</Link><Link href="/legal/amazon-disclaimer">{en ? "Amazon Disclaimer" : "إخلاء مسؤولية أمازون"}</Link></div>
    </div>
    <div className="container border-t border-[var(--line)] py-5 text-xs text-[var(--muted)]">{en ? "Both brands are owned and operated by Mohand Osman. This independent website is not affiliated with or endorsed by Amazon." : "العلامتان مملوكتان وإدارتهما بواسطة Mohand Osman. الموقع مستقل ولا يتبع أمازون أو يمثله."}</div>
