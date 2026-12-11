@@ -57,6 +57,20 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
+function classifyAmazonProduct(url: URL, facts: Facts): "book" | "not_book" | "unverified" {
+  const pathLabel = decodeURIComponent(url.pathname).replace(/[-_]+/g, " ");
+  const explicitBookTerms = /\\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\\b/i.test(pathLabel);
+  const explicitNonBookTerms = /\\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\\b/i.test(pathLabel);
+  const title = facts.title.toLowerCase();
+  const category = facts.category.toLowerCase();
+  const nonBookCategory = /musical instruments|electronics|computers|cell phones|clothing|shoes|home improvement|sports & outdoors|toys & games|automotive|office products/i.test(category);
+  const bookCategory = /books|literature|fiction|nonfiction|non-fiction|textbooks|children.?s books/i.test(category);
+  if (nonBookCategory || (explicitNonBookTerms && !explicitBookTerms)) return "not_book";
+  if (bookCategory || (facts.title && !nonBookCategory) || explicitBookTerms) return "book";
+  if (title && !/^(amazon|online shopping)/i.test(title)) return "book";
+  return "unverified";
+}
+
 function usableBookTitle(value: unknown): string {
   let title = clean(value, 300);
   title = title.replace(/^Amazon(?:\.com)?\s*[:|–—-]\s*/i, "").replace(/\s*[:|–—-]\s*Amazon(?:\.com)?$/i, "").trim();
@@ -209,6 +223,27 @@ export async function POST(request: Request) {
     if (!amazonFacts.title && catalogueFacts.title) {
       fetchNote = [fetchNote, "Book details were recovered from a public book catalogue because Amazon did not return its product page."].filter(Boolean).join(" ");
     }
+    const classificationFacts: Facts = { ...facts, category: facts.category || "" };
+    const productType = classifyAmazonProduct(parsedUrl, classificationFacts);
+    if (productType !== "book") {
+      return NextResponse.json({
+        asin: asin.toUpperCase(),
+        marketplace: parsedUrl.hostname,
+        amazonUrl,
+        productType,
+        classificationReason: productType === "not_book"
+          ? "This Amazon URL appears to identify a non-book product."
+          : "Amazon did not provide enough verifiable information to confirm that this product is a book.",
+        title: "",
+        author: "",
+        category: "",
+        description: "",
+        image: "",
+        aiAvailable: false,
+        fetchNote,
+        fieldsFound: { title: false, author: false, description: false, image: false },
+      });
+    }
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
     const token = process.env.CLOUDFLARE_API_TOKEN;
     let generated: Record<string, unknown> = {};
@@ -249,7 +284,7 @@ export async function POST(request: Request) {
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
     const seo = await generateProductSeo({ slug: title ? "book-import-preview" : "", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [] });
-    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
+    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, productType: "book", classificationReason: "", title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "تعذر تحليل رابط أمازون.";
     return NextResponse.json({ error: message.slice(0, 240) }, { status: 500 });
