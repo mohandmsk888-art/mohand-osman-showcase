@@ -1,5 +1,3 @@
-"use server";
-
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { createDraftProduct, saveProductSeo, verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
