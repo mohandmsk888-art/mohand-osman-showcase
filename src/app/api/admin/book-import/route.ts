@@ -75,8 +75,8 @@ async function verifiedImageUrl(value: string): Promise<string> {
 }
 function extractIsbn(html: string): string {
   const candidates = [
-    ...html.matchAll(/(?:ISBN(?:-1[03])?|isbn)\\s*(?:[:：]|&nbsp;|\\s)*([0-9X-]{10,20})/gi),
-    ...html.matchAll(/\\b(97[89][0-9-]{10,17})\\b/g),
+    ...html.matchAll(/(?:ISBN(?:-1[03])?|isbn)\s*(?:[:：]|&nbsp;|\s)*([0-9X-]{10,20})/gi),
+    ...html.matchAll(/\b(97[89][0-9-]{10,17})\b/g),
   ].map(match => (match[1] || "").replace(/-/g, "").toUpperCase());
   return candidates.find(value => /^[0-9]{13}$/.test(value) || /^[0-9]{9}[0-9X]$/.test(value)) || "";
 }
