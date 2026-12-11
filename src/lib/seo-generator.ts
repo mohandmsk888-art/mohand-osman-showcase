@@ -1,6 +1,6 @@
 import type { ProductSeoMetadata } from "@/lib/products";
 
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 
 type SeoInput = {
   slug: string;
