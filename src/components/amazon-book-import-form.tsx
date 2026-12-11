@@ -57,7 +57,9 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author, category, description, slug, amazonUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
-      setSuccess(data.seoSaved === false ? (en ? "The book was saved as a draft, but SEO could not be stored. You can regenerate SEO from the admin dashboard." : "تم حفظ الكتاب كمسودة، لكن تعذر حفظ بيانات SEO. يمكنك إعادة إنشائها من لوحة الإدارة.") : (en ? "The book was saved as a draft. It has not been published." : "تم حفظ الكتاب كمسودة. لم يتم نشره."));
+      setSuccess(en
+        ? "The book was saved as a draft under Amazon affiliate books. It has not been published. Note: SEO fields are reviewed here but are not stored in the affiliate catalogue yet."
+        : "تم حفظ الكتاب كمسودة ضمن كتب أمازون بالعمولة. لم يتم نشره. ملاحظة: حقول SEO تُراجع هنا لكنها لا تُحفظ حاليًا في سجل كتب العمولة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ المسودة."); }
     finally { setSaving(false); }
   }
@@ -73,7 +75,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     </form>
 
     {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p> : null}
-    {success ? <div role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{success} <Link href="/admin" className="font-bold underline">{en ? "Return to admin" : "العودة إلى لوحة الإدارة"}</Link></div> : null}
+    {success ? <div role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{success}<div className="mt-3 flex flex-wrap gap-4"><Link href="/admin?tab=affiliate-books" className="font-bold underline">{en ? "View affiliate books tab" : "عرض تبويب كتب العمولة"}</Link><Link href="/admin/affiliate" className="font-bold underline">{en ? "Manage affiliate books" : "إدارة كتب العمولة"}</Link></div></div> : null}
 
     {result && result.productType !== "book" ? <section role="alert" className="grid gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
       <h2 className="text-lg font-black">{result.productType === "not_book" ? (en ? "This is not a book" : "هذا المنتج ليس كتابًا") : (en ? "Book type could not be verified" : "تعذر التأكد من أن المنتج كتاب")}</h2>
