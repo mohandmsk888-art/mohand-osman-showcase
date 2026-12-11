@@ -1,0 +1,17 @@
+import type { AffiliateProduct } from "@/lib/affiliate";
+import { affiliateOutboundUrl } from "@/lib/affiliate";
+export function AffiliateProductCard({product,locale="ar"}:{product:AffiliateProduct;locale?:"ar"|"en"}) {
+  const en=locale==="en"; const href=affiliateOutboundUrl(product);
+  if (!href) return null;
+  const title=en?(product.title_en||product.title):product.title;
+  const description=en?(product.description_en||product.description):product.description;
+  const isBook=product.section==="books";
+  return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
+    <a href={href} target="_blank" rel="nofollow sponsored noopener" className="block">
+      <div className={isBook?"flex aspect-[2/3] items-center justify-center bg-[#eee2ce] text-[#1c3451]":"flex aspect-square items-center justify-center bg-[#f3f2ef] text-[#1c3451]"}>
+        {product.image_url?<img src={product.image_url} alt={title} className="h-full w-full object-contain"/>:<span className="px-4 text-center text-3xl font-black">{isBook?"BOOK":"AMAZON"}</span>}
+      </div>
+      <div className="p-4"><p className="text-xs text-[var(--muted)]">{product.category|| (isBook?"Amazon Books":"Amazon Products")}</p><h3 className="mt-2 font-bold">{title}</h3>{description?<p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">{description}</p>:null}<span className="mt-4 inline-block text-sm font-bold">{en?"View on Amazon ↗":"عرض على أمازون ←"}</span></div>
+    </a>
+  </article>;
+}
