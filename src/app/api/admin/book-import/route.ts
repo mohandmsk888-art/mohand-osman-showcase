@@ -57,6 +57,22 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
+
+async function verifiedImageUrl(value: string): Promise<string> {
+  const url = clean(value, 1000);
+  if (!/^https:\/\//i.test(url)) return "";
+  try {
+    const response = await fetch(url, { method: "HEAD", redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(6000) });
+    const type = response.headers.get("content-type") || "";
+    if (response.ok && type.toLowerCase().startsWith("image/")) return url;
+  } catch { /* Some image hosts do not support HEAD; try a small ranged GET. */ }
+  try {
+    const response = await fetch(url, { headers: { Range: "bytes=0-0" }, redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(6000) });
+    const type = response.headers.get("content-type") || "";
+    if (response.ok && type.toLowerCase().startsWith("image/")) return url;
+  } catch { /* Do not save an image URL that could not be verified. */ }
+  return "";
+}
 function isbn13From10(isbn: string): string {
   if (!/^\d{9}[\dX]$/i.test(isbn)) return "";
   const stem = "978" + isbn.slice(0, 9);
@@ -176,12 +192,12 @@ export async function POST(request: Request) {
 
     const rawTitle = clean(generated.title, 180) || facts.title;
     // Keep the main book title only; Amazon often appends a subtitle after a colon.
-    const title = clean(rawTitle.split(/[:：]/, 1)[0], 180);
+    const title = clean(rawTitle, 180);
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
     const seo = await generateProductSeo({ slug: "book-import-preview", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [] });
-    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, title, author, category, description, image: facts.image, seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
+    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "تعذر تحليل رابط أمازون.";
     return NextResponse.json({ error: message.slice(0, 240) }, { status: 500 });
