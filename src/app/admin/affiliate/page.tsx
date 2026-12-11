@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { affiliateProductsEnabled, listAffiliateProducts } from "@/lib/affiliate";
+import { affiliateProductsEnabled, listAffiliateProducts, type AffiliateProduct } from "@/lib/affiliate";
 import { getLocale } from "@/lib/locale";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { createAffiliateProductAction, updateAffiliateProductAction, changeAffiliateProductStatusAction, deleteAffiliateProductAction } from "./actions";
@@ -32,7 +32,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     delete:"تعذر حذف منتج العمولة."
   };
   const productsEnabled=affiliateProductsEnabled();
-  const form=(section:"books"|"products",item?:typeof all[number])=><form action={item?updateAffiliateProductAction:createAffiliateProductAction} className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4">
+  const form=(section:"books"|"products",item?:AffiliateProduct)=><form action={item?updateAffiliateProductAction:createAffiliateProductAction} className="mt-4 grid gap-3 rounded-xl border border-[var(--line)] p-4">
     {item?<input type="hidden" name="id" value={item.id}/>:null}
     <input type="hidden" name="section" value={section}/>
     <label className="text-sm font-bold">{en?"Title (Arabic)":"العنوان بالعربية"}<input name="title" defaultValue={item?.title||""} maxLength={180} className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label>
