@@ -57,6 +57,44 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
+async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
+  const headers = { "User-Agent": "MohandOsmanBookImporter/1.0", "Accept": "application/json" };
+  const isbn13 = isbn.length === 10 ? "978" + isbn : isbn;
+  try {
+    const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=isbn:" + encodeURIComponent(isbn13), {
+      headers, cache: "no-store", signal: AbortSignal.timeout(9000),
+    });
+    if (response.ok) {
+      const payload = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; description?: string; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }> };
+      const info = payload.items?.[0]?.volumeInfo;
+      if (info) return {
+        title: clean(info.title || "", 250),
+        author: clean((info.authors || []).join(", "), 180),
+        description: clean(info.description || "", 4000),
+        category: clean((info.categories || []).join(", "), 180),
+        image: clean(info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || "", 1000),
+      };
+    }
+  } catch { /* Try Open Library below. */ }
+  try {
+    const response = await fetch("https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data", {
+      headers, cache: "no-store", signal: AbortSignal.timeout(9000),
+    });
+    if (response.ok) {
+      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string }; notes?: string }>;
+      const book = payload["ISBN:" + isbn];
+      if (book) return {
+        title: clean(book.title || "", 250),
+        author: clean((book.authors || []).map((item) => item.name || "").filter(Boolean).join(", "), 180),
+        description: clean(typeof book.notes === "string" ? book.notes : "", 4000),
+        category: clean((book.subjects || []).slice(0, 5).map((item) => item.name || "").filter(Boolean).join(", "), 180),
+        image: clean(book.cover?.large || book.cover?.medium || "", 1000),
+      };
+    }
+  } catch { /* No public catalogue record was available. */ }
+  return {};
+}
+
 function parseJson(raw: string): Record<string, unknown> {
   const text = raw.replace(/^\s*\x60{3}(?:json)?/i, "").replace(/\x60{3}\s*$/, "").trim();
   const start = text.indexOf("{"); const end = text.lastIndexOf("}");
@@ -83,13 +121,25 @@ export async function POST(request: Request) {
     } catch { fetchNote = "Amazon blocked or did not respond to automatic page reading."; }
 
     const jsonLd = fromJsonLd(html);
-    const facts: Facts = {
+    const amazonFacts: Facts = {
       title: clean(jsonLd.title || meta(html, "og:title") || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i) || htmlText(html, /<title[^>]*>([\s\S]*?)<\/title>/i), 300),
       author: clean(jsonLd.author || meta(html, "author") || htmlText(html, /<a[^>]+class=["'][^"']*contributorNameID[^"']*["'][^>]*>([\s\S]*?)<\/a>/i), 180),
       description: clean(jsonLd.description || meta(html, "og:description") || meta(html, "description"), 4000),
       category: "",
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
     };
+    // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
+    const catalogueFacts = await fallbackBookData(asin);
+    const facts: Facts = {
+      title: amazonFacts.title || catalogueFacts.title || "",
+      author: amazonFacts.author || catalogueFacts.author || "",
+      description: amazonFacts.description || catalogueFacts.description || "",
+      category: catalogueFacts.category || "",
+      image: amazonFacts.image || catalogueFacts.image || "",
+    };
+    if (!amazonFacts.title && catalogueFacts.title) {
+      fetchNote = [fetchNote, "Book details were recovered from a public book catalogue because Amazon did not return its product page."].filter(Boolean).join(" ");
+    }
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
     const token = process.env.CLOUDFLARE_API_TOKEN;
     let generated: Record<string, unknown> = {};
@@ -116,7 +166,7 @@ export async function POST(request: Request) {
     // Keep the main book title only; Amazon often appends a subtitle after a colon.
     const title = clean(rawTitle.split(/[:：]/, 1)[0], 180);
     const author = clean(generated.author, 180) || facts.author;
-    const category = clean(generated.category, 100);
+    const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
     const seo = await generateProductSeo({ slug: "book-import-preview", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [] });
     return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, title, author, category, description, image: facts.image, seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
