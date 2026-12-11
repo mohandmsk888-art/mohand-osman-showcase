@@ -1,5 +1,3 @@
-"use server";
-
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { verifiedAmazonUrl } from "@/lib/products";
