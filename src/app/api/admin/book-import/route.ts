@@ -181,10 +181,18 @@ export async function POST(request: Request) {
           if (payload.success && payload.result?.response) { generated = parseJson(payload.result.response); aiAvailable = true; }
           else fetchNote = [fetchNote, "Cloudflare AI did not return generated content."].filter(Boolean).join(" ");
         } else {
-          fetchNote = [fetchNote, `Cloudflare AI request failed (HTTP ${response.status}).`].filter(Boolean).join(" ");
+          let detail = "";
+          try {
+            const errorPayload = await response.json() as { errors?: Array<{ code?: number; message?: string }>; message?: string };
+            const firstError = errorPayload.errors?.[0];
+            detail = firstError?.message ? ` Cloudflare: ${String(firstError.code || "error")} ${clean(firstError.message, 180)}` :
+              errorPayload.message ? ` Cloudflare: ${clean(errorPayload.message, 180)}` : "";
+          } catch { /* Keep the diagnostic generic if Cloudflare returns a non-JSON error page. */ }
+          fetchNote = [fetchNote, `Cloudflare AI request failed (HTTP ${response.status}).${detail}`].filter(Boolean).join(" ");
         }
-      } catch {
-        fetchNote = [fetchNote, "Cloudflare AI could not be reached or returned invalid content."].filter(Boolean).join(" ");
+      } catch (error) {
+        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "Unknown request or response error";
+        fetchNote = [fetchNote, `Cloudflare AI request/response error: ${clean(reason, 200)}`].filter(Boolean).join(" ");
       }
     } else if (!accountId || !token) {
       fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
