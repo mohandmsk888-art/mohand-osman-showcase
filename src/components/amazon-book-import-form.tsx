@@ -42,7 +42,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       if (imported.productType !== "book") { setSeo(null); return; }
       setTitle(imported.title || ""); setAuthor(imported.author || "");
       setCategory(imported.category || ""); setDescription(imported.description || "");
-      setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo);
+      setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo || null);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحليل الرابط."); }
     finally { setBusy(false); }
   }
