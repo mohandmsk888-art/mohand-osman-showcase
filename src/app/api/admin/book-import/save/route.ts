@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { createDraftProduct, saveProductSeo, verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
-import { normalizeTshirtAudience } from "@/lib/products";
+import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
+import { createAffiliateProduct } from "@/lib/affiliate";
 
 export const runtime = "nodejs";
 
@@ -29,10 +29,23 @@ export async function POST(request: Request) {
     const amazonUrl = verifiedAmazonUrl(textValue(data.amazonUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
     if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
-    await createDraftProduct({ title, titleEn: title, slug, brand: "mohand-osman", productType: "book", description: "", descriptionEn: description, amazonUrl, images, shirtColors: [], shirtAudience: normalizeTshirtAudience("men"), category, author });
-    let seoSaved = true;
-    try { await saveProductSeo(slug, data.seo); } catch { seoSaved = false; }
-    return NextResponse.json({ success: true, slug, status: "draft", seoSaved });
+    const imageUrl = images[0] || "";
+    // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
+    // The affiliate schema has no dedicated author column, so preserve the author in the saved English description.
+    const affiliateDescription = author ? `By ${author}\\n\\n${description}` : description;
+    await createAffiliateProduct({
+      slug,
+      section: "books",
+      title,
+      titleEn: title,
+      description: "",
+      descriptionEn: affiliateDescription,
+      amazonUrl,
+      imageUrl,
+      category,
+      subcategory: "",
+    });
+    return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: false, seoNote: "Affiliate book drafts currently do not store custom SEO metadata." });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     return NextResponse.json({ error: code === "23505" ? "معرّف الرابط مستخدم بالفعل. غيّره ثم حاول." : "تعذر حفظ الكتاب كمسودة. راجع البيانات وحاول مرة أخرى." }, { status: 500 });
