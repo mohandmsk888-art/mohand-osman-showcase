@@ -191,7 +191,8 @@ export async function POST(request: Request) {
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
-    const pageIsbn = extractIsbn(html);\n    const catalogueFacts = await fallbackBookData(pageIsbn || asin);
+    const pageIsbn = extractIsbn(html);
+    const catalogueFacts = await fallbackBookData(pageIsbn || asin);
     const facts: Facts = {
       title: amazonFacts.title || catalogueFacts.title || "",
       author: amazonFacts.author || catalogueFacts.author || "",
