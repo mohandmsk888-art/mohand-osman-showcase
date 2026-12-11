@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { verifiedAmazonUrl } from "@/lib/products";
+import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
 
 export type AffiliateSection = "books" | "products";
 export type AffiliateMarketplace = "amazon.com" | "amazon.co.uk" | "amazon.eg" | "amazon.sa" | "amazon.ae";
@@ -7,7 +7,7 @@ export type AffiliateProduct = {
   id: string; slug: string; section: AffiliateSection; marketplace: AffiliateMarketplace;
   asin: string | null; title: string; title_en: string | null; description: string;
   description_en: string; image_url: string | null; amazon_url: string;
-  category: string; subcategory: string; status: "draft" | "published"; featured: boolean;
+  category: string; subcategory: string; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
 function getPool() {
@@ -15,7 +15,7 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const columns = "id,slug,section,marketplace,asin,title,title_en,description,description_en,image_url,amazon_url,category,subcategory,status,featured";
+const columns = "id,slug,section,marketplace,asin,title,title_en,description,description_en,image_url,amazon_url,category,subcategory,status,featured,seo_metadata";
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
@@ -56,15 +56,15 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
 }
 export async function createAffiliateProduct(input: {
   slug: string; section: AffiliateSection; title: string; titleEn: string; description: string;
-  descriptionEn: string; amazonUrl: string; imageUrl: string; category: string; subcategory: string;
+  descriptionEn: string; amazonUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const amazon = parseAmazonProductUrl(input.amazonUrl);
   if (!amazon) throw new Error("Invalid Amazon URL");
   await db.query(
-    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,title,title_en,description,description_en,amazon_url,image_url,category,subcategory,status)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'draft')`,
-    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory]
+    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,title,title_en,description,description_en,amazon_url,image_url,category,subcategory,status,seo_metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'draft',$13::jsonb)`,
+    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 export async function updateAffiliateProduct(input: {
