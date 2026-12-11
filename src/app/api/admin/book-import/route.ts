@@ -57,14 +57,15 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
-async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
+async function fallbackBookData(isbn: string, titleHint = ""): Promise<Partial<Facts>> {
   const headers = { "User-Agent": "MohandOsmanBookImporter/1.0", "Accept": "application/json" };
   const isbn13 = isbn.length === 10 ? "978" + isbn : isbn;
   try {
-    const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=isbn:" + encodeURIComponent(isbn13), {
+    const query = /^[0-9]{10,13}$/.test(isbn) ? "isbn:" + isbn13 : (titleHint ? "intitle:" + titleHint : "");
+    const response = query ? await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent(query), {
       headers, cache: "no-store", signal: AbortSignal.timeout(9000),
-    });
-    if (response.ok) {
+    }) : null;
+    if (response?.ok) {
       const payload = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; description?: string; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }> };
       const info = payload.items?.[0]?.volumeInfo;
       if (info) return {
@@ -77,11 +78,16 @@ async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
     }
   } catch { /* Try Open Library below. */ }
   try {
-    const response = await fetch("https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data", {
+    const endpoint = /^[0-9]{10,13}$/.test(isbn)
+      ? "https://openlibrary.org/api/books?bibkeys=ISBN:" + encodeURIComponent(isbn) + "&format=json&jscmd=data"
+      : "https://openlibrary.org/search.json?title=" + encodeURIComponent(titleHint) + "&limit=1";
+    const response = titleHint || /^[0-9]{10,13}$/.test(isbn) ? await fetch(endpoint, {
       headers, cache: "no-store", signal: AbortSignal.timeout(9000),
-    });
-    if (response.ok) {
-      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string }; notes?: string }>;
+    }) : null;
+    if (response?.ok) {
+      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string }; notes?: string }> & { docs?: Array<{ title?: string; author_name?: string[]; subject?: string[]; cover_i?: number }> };
+      const searchBook = payload.docs?.[0];
+      if (searchBook) return { title: clean(searchBook.title || "", 250), author: clean((searchBook.author_name || []).join(", "), 180), category: clean((searchBook.subject || []).slice(0, 5).join(", "), 180), image: searchBook.cover_i ? "https://covers.openlibrary.org/b/id/" + searchBook.cover_i + "-L.jpg" : "" };
       const book = payload["ISBN:" + isbn];
       if (book) return {
         title: clean(book.title || "", 250),
@@ -105,7 +111,7 @@ function parseJson(raw: string): Record<string, unknown> {
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
-    const body = await request.json() as { amazonUrl?: string };
+    const body = await request.json() as { amazonUrl?: string; titleHint?: string };
     const amazonUrl = verifiedAmazonUrl(String(body.amazonUrl || "").trim());
     if (!amazonUrl) return NextResponse.json({ error: "أدخل رابطًا مباشرًا وصحيحًا من أحد متاجر Amazon المدعومة." }, { status: 400 });
     const parsedUrl = new URL(amazonUrl);
@@ -129,9 +135,10 @@ export async function POST(request: Request) {
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
-    const catalogueFacts = await fallbackBookData(asin);
+    const titleHint = clean(body.titleHint || "", 180);
+    const catalogueFacts = await fallbackBookData(asin, titleHint);
     const facts: Facts = {
-      title: amazonFacts.title || catalogueFacts.title || "",
+      title: amazonFacts.title || catalogueFacts.title || titleHint,
       author: amazonFacts.author || catalogueFacts.author || "",
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
