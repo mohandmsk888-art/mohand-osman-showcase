@@ -18,6 +18,7 @@ function slugify(value: string) {
 export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
   const en = locale === "en";
   const [amazonUrl, setAmazonUrl] = useState("");
+  const [titleHint, setTitleHint] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
@@ -34,7 +35,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     event.preventDefault();
     setBusy(true); setError(""); setSuccess(""); setResult(null);
     try {
-      const response = await fetch("/api/admin/book-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amazonUrl }) });
+      const response = await fetch("/api/admin/book-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amazonUrl, titleHint }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر تحليل رابط أمازون.");
       const imported = data as ImportResult;
@@ -65,6 +66,9 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     <form onSubmit={analyze} className="rounded-2xl border border-[var(--line)] bg-white p-5">
       <label className="block text-sm font-bold">{en ? "Amazon book URL" : "رابط الكتاب على أمازون"}
         <input required type="url" value={amazonUrl} onChange={event => setAmazonUrl(event.target.value)} placeholder="https://www.amazon.com/dp/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" />
+      </label>
+      <label className="mt-4 block text-sm font-bold">{en ? "Book title (optional, helps find the cover if Amazon blocks access)" : "عنوان الكتاب (اختياري، يساعد في العثور على الغلاف إذا تعذر الوصول إلى أمازون)"}
+        <input type="text" value={titleHint} onChange={event => setTitleHint(event.target.value)} placeholder={en ? "e.g. Trejo’s Tacos" : "مثال: Trejo’s Tacos"} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" />
       </label>
       <p className="mt-2 text-xs leading-6 text-[var(--muted)]">{en ? "Use a direct product page URL. SiteStripe links are supported when they point directly to an Amazon product." : "استخدم رابط صفحة المنتج مباشرة. يمكن استخدام رابط SiteStripe إذا كان يفتح صفحة المنتج مباشرة."}</p>
       <button type="submit" disabled={busy || !amazonUrl.trim()} className="btn btn-dark mt-4 w-full">{busy ? (en ? "Reading Amazon and generating content…" : "جارٍ قراءة أمازون وإنشاء المحتوى…") : (en ? "Extract book data and generate content" : "استخراج بيانات الكتاب وإنشاء المحتوى")}</button>
