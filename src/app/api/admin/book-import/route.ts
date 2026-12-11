@@ -12,39 +12,49 @@ function decode(value: string) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16))).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 }
 function meta(html: string, key: string) {
-  for (const tag of html.match(/<meta\\b[^>]*>/gi) || []) {
-    const name = tag.match(/(?:property|name)\\s*=\\s*["']([^"']+)["']/i)?.[1];
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    const name = tag.match(/(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1];
     if (name?.toLowerCase() !== key.toLowerCase()) continue;
-    const content = tag.match(/content\\s*=\\s*["']([^"']*)["']/i)?.[1];
+    const content = tag.match(/content\s*=\s*["']([^"']*)["']/i)?.[1];
     if (content) return decode(content).trim();
   }
   return "";
 }
 function fromJsonLd(html: string): Partial<Facts> {
-  const scripts = [...html.matchAll(/<script[^>]+type=[\"']application\/ld\+json[\"'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const scripts = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   for (const script of scripts) {
     try {
-      const parsed = JSON.parse(script[1]);
-      const entries = Array.isArray(parsed) ? parsed : [parsed];
+      const parsed: unknown = JSON.parse(script[1]);
+      const entries: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
       for (const entry of entries) {
-        const item = entry?.["@graph"] ? entry["@graph"] : [entry];
-        for (const node of (Array.isArray(item) ? item : [item])) {
-          if (!node || typeof node !== "object") continue;
-          const authorValues: unknown[] = Array.isArray(node.author) ? node.author : [node.author];
-          const author = authorValues.map((value) => {
-            if (typeof value === "string") return value;
-            if (value && typeof value === "object" && "name" in value) return String(value.name || "");
+        if (!entry || typeof entry !== "object") continue;
+        const record = entry as Record<string, unknown>;
+        const graph = record["@graph"];
+        const nodes: unknown[] = Array.isArray(graph) ? graph : [entry];
+        for (const value of nodes) {
+          if (!value || typeof value !== "object") continue;
+          const node = value as Record<string, unknown>;
+          const authors: unknown[] = Array.isArray(node.author) ? node.author : [node.author];
+          const author = authors.map((item) => {
+            if (typeof item === "string") return item;
+            if (item && typeof item === "object" && "name" in item) return String((item as { name?: unknown }).name || "");
             return "";
           }).filter(Boolean).join(", ");
-          const image = Array.isArray(node.image) ? node.image[0] : node.image;
+          const imageValue = Array.isArray(node.image) ? node.image[0] : node.image;
+          const image = typeof imageValue === "string" ? imageValue :
+            imageValue && typeof imageValue === "object" && "url" in imageValue ? String((imageValue as { url?: unknown }).url || "") : "";
           const description = typeof node.description === "string" ? node.description : "";
           const title = typeof node.name === "string" ? node.name : "";
-          if (title || author || description) return { title, author: typeof author === "string" ? author : "", description, image: typeof image === "string" ? image : image?.url || "" };
+          if (title || author || description || image) return { title, author, description, image };
         }
       }
     } catch { /* Ignore malformed page JSON-LD. */ }
   }
   return {};
+}
+function htmlText(html: string, pattern: RegExp) {
+  const match = html.match(pattern);
+  return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
 function parseJson(raw: string): Record<string, unknown> {
@@ -74,8 +84,8 @@ export async function POST(request: Request) {
 
     const jsonLd = fromJsonLd(html);
     const facts: Facts = {
-      title: clean(jsonLd.title || meta(html, "og:title") || meta(html, "title"), 300),
-      author: clean(jsonLd.author || meta(html, "author"), 180),
+      title: clean(jsonLd.title || meta(html, "og:title") || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i) || htmlText(html, /<title[^>]*>([\s\S]*?)<\/title>/i), 300),
+      author: clean(jsonLd.author || meta(html, "author") || htmlText(html, /<a[^>]+class=["'][^"']*contributorNameID[^"']*["'][^>]*>([\s\S]*?)<\/a>/i), 180),
       description: clean(jsonLd.description || meta(html, "og:description") || meta(html, "description"), 4000),
       category: "",
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
@@ -85,12 +95,21 @@ export async function POST(request: Request) {
     let generated: Record<string, unknown> = {};
     let aiAvailable = false;
     if (accountId && token && (facts.title || facts.description || facts.author)) {
-      const prompt = `You are a careful English-language KDP book listing editor. Use ONLY the factual source data below. Do not guess the author, subject, features, page count, dimensions, format, or audience. If a field is unknown, return an empty string. Rewrite the description in original, clear English without copying marketing wording verbatim. Return JSON only: {\"title\":\"\",\"author\":\"\",\"category\":\"\",\"description\":\"\"}.\nSource title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
-      const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1100 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
-      if (response.ok) {
-        const payload = await response.json() as { success?: boolean; result?: { response?: string } };
-        if (payload.success && payload.result?.response) { generated = parseJson(payload.result.response); aiAvailable = true; }
+      try {
+        const prompt = \`You are a careful English-language KDP book listing editor. Use ONLY the factual source data below. Do not guess the author, subject, features, page count, dimensions, format, or audience. If a field is unknown, return an empty string. Rewrite the description in original, clear English without copying marketing wording verbatim. Return JSON only: {"title":"","author":"","category":"","description":""}.\nSource title: \${facts.title}\nSource author: \${facts.author}\nSource description: \${facts.description}\nMarketplace: \${parsedUrl.hostname}\nASIN: \${asin}\`;
+        const response = await fetch(\`https://api.cloudflare.com/client/v4/accounts/\${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct\`, { method: "POST", headers: { Authorization: \`Bearer \${token}\`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1100 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
+        if (response.ok) {
+          const payload = await response.json() as { success?: boolean; result?: { response?: string } };
+          if (payload.success && payload.result?.response) { generated = parseJson(payload.result.response); aiAvailable = true; }
+          else fetchNote = [fetchNote, "Cloudflare AI did not return generated content."].filter(Boolean).join(" ");
+        } else {
+          fetchNote = [fetchNote, \`Cloudflare AI request failed (HTTP \${response.status}).\`].filter(Boolean).join(" ");
+        }
+      } catch {
+        fetchNote = [fetchNote, "Cloudflare AI could not be reached or returned invalid content."].filter(Boolean).join(" ");
       }
+    } else if (!accountId || !token) {
+      fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
     }
 
     const title = clean(generated.title, 180) || facts.title;
