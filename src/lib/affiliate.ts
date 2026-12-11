@@ -64,7 +64,7 @@ export async function createAffiliateProduct(input: {
   await db.query(
     `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,title,title_en,description,description_en,amazon_url,image_url,category,subcategory,status)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'draft')`,
-    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory]
+    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory]
   );
 }
 export async function updateAffiliateProduct(input: {
