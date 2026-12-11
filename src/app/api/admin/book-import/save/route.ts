@@ -30,8 +30,9 @@ export async function POST(request: Request) {
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
     if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
     await createDraftProduct({ title, titleEn: title, slug, brand: "mohand-osman", productType: "book", description: "", descriptionEn: description, amazonUrl, images, shirtColors: [], shirtAudience: normalizeTshirtAudience("men"), category, author });
-    await saveProductSeo(slug, data.seo);
-    return NextResponse.json({ success: true, slug, status: "draft" });
+    let seoSaved = true;
+    try { await saveProductSeo(slug, data.seo); } catch { seoSaved = false; }
+    return NextResponse.json({ success: true, slug, status: "draft", seoSaved });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     return NextResponse.json({ error: code === "23505" ? "معرّف الرابط مستخدم بالفعل. غيّره ثم حاول." : "تعذر حفظ الكتاب كمسودة. راجع البيانات وحاول مرة أخرى." }, { status: 500 });
