@@ -96,14 +96,14 @@ export async function POST(request: Request) {
     let aiAvailable = false;
     if (accountId && token && (facts.title || facts.description || facts.author)) {
       try {
-        const prompt = \`You are a careful English-language KDP book listing editor. Use ONLY the factual source data below. Do not guess the author, subject, features, page count, dimensions, format, or audience. If a field is unknown, return an empty string. Rewrite the description in original, clear English without copying marketing wording verbatim. Return JSON only: {"title":"","author":"","category":"","description":""}.\nSource title: \${facts.title}\nSource author: \${facts.author}\nSource description: \${facts.description}\nMarketplace: \${parsedUrl.hostname}\nASIN: \${asin}\`;
-        const response = await fetch(\`https://api.cloudflare.com/client/v4/accounts/\${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct\`, { method: "POST", headers: { Authorization: \`Bearer \${token}\`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1100 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
+        const prompt = `You are a careful English-language KDP book listing editor. Use ONLY the factual source data below. Do not guess the author, subject, features, page count, dimensions, format, or audience. If a field is unknown, return an empty string. Rewrite the description in original, clear English without copying marketing wording verbatim. Return JSON only: {"title":"","author":"","category":"","description":""}.\nSource title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
+        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1100 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
         if (response.ok) {
           const payload = await response.json() as { success?: boolean; result?: { response?: string } };
           if (payload.success && payload.result?.response) { generated = parseJson(payload.result.response); aiAvailable = true; }
           else fetchNote = [fetchNote, "Cloudflare AI did not return generated content."].filter(Boolean).join(" ");
         } else {
-          fetchNote = [fetchNote, \`Cloudflare AI request failed (HTTP \${response.status}).\`].filter(Boolean).join(" ");
+          fetchNote = [fetchNote, `Cloudflare AI request failed (HTTP ${response.status}).`].filter(Boolean).join(" ");
         }
       } catch {
         fetchNote = [fetchNote, "Cloudflare AI could not be reached or returned invalid content."].filter(Boolean).join(" ");
