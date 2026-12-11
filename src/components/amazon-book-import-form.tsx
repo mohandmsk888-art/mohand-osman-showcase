@@ -7,7 +7,7 @@ import type { ProductSeoMetadata } from "@/lib/products";
 
 type ImportResult = {
   asin: string; marketplace: string; amazonUrl: string; title: string; author: string; category: string;
-  description: string; image: string; seo: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string;
+  description: string; image: string; seo?: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string; productType: "book" | "not_book" | "unverified"; classificationReason?: string;
   fieldsFound: { title: boolean; author: boolean; description: boolean; image: boolean };
 };
 
@@ -38,7 +38,9 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر تحليل رابط أمازون.");
       const imported = data as ImportResult;
-      setResult(imported); setTitle(imported.title || ""); setAuthor(imported.author || "");
+      setResult(imported);
+      if (imported.productType !== "book") { setSeo(null); return; }
+      setTitle(imported.title || ""); setAuthor(imported.author || "");
       setCategory(imported.category || ""); setDescription(imported.description || "");
       setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحليل الرابط."); }
@@ -73,7 +75,16 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p> : null}
     {success ? <div role="status" className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{success} <Link href="/admin" className="font-bold underline">{en ? "Return to admin" : "العودة إلى لوحة الإدارة"}</Link></div> : null}
 
-    {result && seo ? <form onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
+    {result && result.productType !== "book" ? <section role="alert" className="grid gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+      <h2 className="text-lg font-black">{result.productType === "not_book" ? (en ? "This is not a book" : "هذا المنتج ليس كتابًا") : (en ? "Book type could not be verified" : "تعذر التأكد من أن المنتج كتاب")}</h2>
+      <p className="text-sm leading-7">{result.productType === "not_book"
+        ? (en ? "The Amazon link appears to point to a product outside the Books category. No book draft was created. Please use an Amazon book product link." : "يبدو أن رابط أمازون يشير إلى منتج من خارج فئة الكتب. لم يتم إنشاء مسودة كتاب. استخدم رابط صفحة كتاب على أمازون.")
+        : (en ? "Amazon did not return enough reliable information to confirm that this is a book. To avoid creating an empty or incorrect book draft, import has been stopped. Try the book's direct Amazon page URL." : "لم تُرجع أمازون معلومات موثوقة كافية للتأكد من أن هذا المنتج كتاب. أوقفنا الاستيراد لتجنب إنشاء مسودة فارغة أو غير صحيحة. جرّب الرابط المباشر لصفحة الكتاب على أمازون.")}</p>
+      {result.classificationReason ? <p className="text-xs opacity-80" dir="ltr">{result.classificationReason}</p> : null}
+      <p className="text-xs" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
+    </section> : null}
+
+    {result && result.productType === "book" && seo ? <form onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="kicker">REVIEW BEFORE SAVING</p><h2 className="mt-2 text-xl font-black">{en ? "Review imported book details" : "مراجعة بيانات الكتاب المستخرجة"}</h2></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">{en ? "Draft only" : "مسودة فقط"}</span></div>
       <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
       {!result.aiAvailable ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? "Cloudflare AI was not available or Amazon returned limited data. Review and complete every field manually before saving." : "الذكاء الاصطناعي غير متاح حاليًا أو أن أمازون أعادت بيانات محدودة. راجع الحقول وأكمل الناقص يدويًا قبل الحفظ."}</p> : <p className="text-sm text-green-700">{en ? "AI content generated. Please review all fields." : "تم إنشاء المحتوى بالذكاء الاصطناعي. يرجى مراجعة جميع الحقول."}</p>}
