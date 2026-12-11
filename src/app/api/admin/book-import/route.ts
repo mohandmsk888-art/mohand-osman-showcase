@@ -73,6 +73,14 @@ async function verifiedImageUrl(value: string): Promise<string> {
   } catch { /* Do not save an image URL that could not be verified. */ }
   return "";
 }
+function extractIsbn(html: string): string {
+  const candidates = [
+    ...html.matchAll(/(?:ISBN(?:-1[03])?|isbn)\\s*(?:[:：]|&nbsp;|\\s)*([0-9X-]{10,20})/gi),
+    ...html.matchAll(/\\b(97[89][0-9-]{10,17})\\b/g),
+  ].map(match => (match[1] || "").replace(/-/g, "").toUpperCase());
+  return candidates.find(value => /^[0-9]{13}$/.test(value) || /^[0-9]{9}[0-9X]$/.test(value)) || "";
+}
+
 function isbn13From10(isbn: string): string {
   if (!/^\d{9}[\dX]$/i.test(isbn)) return "";
   const stem = "978" + isbn.slice(0, 9);
@@ -183,7 +191,7 @@ export async function POST(request: Request) {
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
-    const catalogueFacts = await fallbackBookData(asin);
+    const pageIsbn = extractIsbn(html);\n    const catalogueFacts = await fallbackBookData(pageIsbn || asin);
     const facts: Facts = {
       title: amazonFacts.title || catalogueFacts.title || "",
       author: amazonFacts.author || catalogueFacts.author || "",
@@ -202,18 +210,21 @@ export async function POST(request: Request) {
       try {
         const prompt = `You are a careful English-language KDP book listing editor. Use ONLY the factual source data below. Do not guess the author, subject, features, page count, dimensions, format, or audience. If a field is unknown, return an empty string. Rewrite the description in original, clear English without copying marketing wording verbatim. Return JSON only: {"title":"","author":"","category":"","description":""}.\nSource title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
         const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct-fast`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1100 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
+        const rawBody = await response.text();
+        let payload: { success?: boolean; result?: { response?: string }; errors?: Array<{ code?: number; message?: string }>; message?: string };
+        try {
+          payload = JSON.parse(rawBody) as typeof payload;
+        } catch {
+          const contentType = response.headers.get("content-type") || "unknown content type";
+          throw new Error(`Cloudflare returned invalid JSON (HTTP ${response.status}, ${clean(contentType, 80)}): ${clean(rawBody, 180)}`);
+        }
         if (response.ok) {
-          const payload = await response.json() as { success?: boolean; result?: { response?: string } };
           if (payload.success && payload.result?.response) { generated = parseJson(payload.result.response); aiAvailable = true; }
           else fetchNote = [fetchNote, "Cloudflare AI did not return generated content."].filter(Boolean).join(" ");
         } else {
-          let detail = "";
-          try {
-            const errorPayload = await response.json() as { errors?: Array<{ code?: number; message?: string }>; message?: string };
-            const firstError = errorPayload.errors?.[0];
-            detail = firstError?.message ? ` Cloudflare: ${String(firstError.code || "error")} ${clean(firstError.message, 180)}` :
-              errorPayload.message ? ` Cloudflare: ${clean(errorPayload.message, 180)}` : "";
-          } catch { /* Keep the diagnostic generic if Cloudflare returns a non-JSON error page. */ }
+          const firstError = payload.errors?.[0];
+          const detail = firstError?.message ? ` Cloudflare: ${String(firstError.code || "error")} ${clean(firstError.message, 180)}` :
+            payload.message ? ` Cloudflare: ${clean(payload.message, 180)}` : "";
           fetchNote = [fetchNote, `Cloudflare AI request failed (HTTP ${response.status}).${detail}`].filter(Boolean).join(" ");
         }
       } catch (error) {
