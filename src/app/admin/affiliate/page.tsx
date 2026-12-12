@@ -18,7 +18,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     validation:"Check the required fields, Amazon URL, image URL, and slug.",
     duplicate:"This slug is already in use. Choose a different one.",
     save:"The affiliate product could not be saved. Check the Amazon link and try again.",
-    publish:"Add a valid public Amazon source URL and your separate Amazon Associates affiliate URL before publishing.",
+    publish:"Add your Amazon Associates affiliate URL before publishing.",
     locked:"Amazon Products publishing is locked until the separate Associates approval and tracking tag are configured.",
     tag:"Set AMAZON_ASSOCIATES_TAG in Vercel before publishing Amazon Books.",
     delete:"The affiliate product could not be deleted."
@@ -26,7 +26,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     validation:"راجع الحقول المطلوبة ورابط أمازون والصورة ومعرّف الرابط.",
     duplicate:"معرّف الرابط مستخدم بالفعل. اختر معرّفًا آخر.",
     save:"تعذر حفظ منتج العمولة. راجع رابط أمازون وحاول مجددًا.",
-    publish:"أضف رابط أمازون العام لجلب البيانات ورابط العمولة المنفصل قبل النشر.",
+    publish:"أضف رابط العمولة الخاص بك قبل النشر.",
     locked:"نشر Amazon Products متوقف حتى قبول البرنامج الآخر وإعداد معرّف التتبع.",
     tag:"أضف AMAZON_ASSOCIATES_TAG في Vercel قبل نشر كتب العمولة.",
     delete:"تعذر حذف منتج العمولة."
@@ -38,7 +38,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     <label className="text-sm font-bold">{en?"Title (Arabic)":"العنوان بالعربية"}<input name="title" defaultValue={item?.title||""} maxLength={180} className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label>
     <label className="text-sm font-bold">{en?"Title (English)":"العنوان بالإنجليزية"}<input name="title_en" defaultValue={item?.title_en||""} maxLength={180} dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label>
     <label className="text-sm font-bold">{en?"URL slug":"معرّف الرابط"}<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={item?.slug||""} placeholder="example-product" dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label>
-    <label className="text-sm font-bold">{en?"Public Amazon source URL (fetch data only)":"رابط أمازون العام (لجلب البيانات فقط)"}<input name="amazon_url" required type="url" defaultValue={item?.amazon_url||""} placeholder="https://www.amazon.com/dp/..." dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{en?"Used only as the source for product details. Visitors will not click this URL.":"يُستخدم هذا الرابط كمصدر لاستخراج البيانات فقط، ولن يضغط عليه الزوار."}</span></label>
+    <label className="text-sm font-bold">{en?"Public Amazon source URL (fetch data only)":"رابط أمازون العام (لجلب البيانات فقط)"}<input name="amazon_url" required={!item} type="url" defaultValue={item?.amazon_url||""} placeholder="https://www.amazon.com/dp/..." dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{en?"Used only during initial creation or optional metadata refresh. It is cleared after an affiliate URL is saved.":"يُستخدم عند إنشاء المنتج أو تحديث بياناته فقط، ويُحذف بعد حفظ رابط العمولة."}</span></label>
     <label className="text-sm font-bold">{en?"Your Amazon Associates affiliate URL (visitor click destination)":"رابط العمولة الخاص بك (الرابط الذي سيضغط عليه الزوار)"}<input name="affiliate_url" type="url" defaultValue={item?.affiliate_url||""} placeholder="https://www.amazon.com/dp/...?tag=yourtag-20" dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{en?"This exact URL is used by the visitor-facing button. Required before publishing.":"هذا هو الرابط الذي سيستخدمه زر الزوار حرفيًا. مطلوب قبل النشر."}</span></label>
     <label className="text-sm font-bold">{en?"Author":"اسم المؤلف"}<input name="author" maxLength={180} defaultValue={item?.author||""} dir="ltr" className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label>
     <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold">{en?"Category":"التصنيف"}<input name="category" defaultValue={item?.category||""} maxLength={100} placeholder={en?"Electronics, Home, Books...":"إلكترونيات، منزل، كتب..."} className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label><label className="text-sm font-bold">{en?"Subcategory":"التصنيف الفرعي"}<input name="subcategory" defaultValue={item?.subcategory||""} maxLength={100} className="mt-1 w-full rounded-lg border border-[var(--line)] p-3"/></label></div>
