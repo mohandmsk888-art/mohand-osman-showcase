@@ -11,23 +11,34 @@ function readInput(data: FormData) {
   const imageUrl = imageUrls[0] || formText(data,"image_url");
   return {
     id: formText(data,"id"), slug: formText(data,"slug").toLowerCase(), section,
-    title: formText(data,"title"), titleEn: formText(data,"title_en"),
+    title: formText(data,"title"), titleEn: formText(data,"title_en"), author: formText(data,"author"),
     description: formText(data,"description"), descriptionEn: formText(data,"description_en"),
-    amazonUrl: formText(data,"amazon_url"), imageUrl,
+    amazonUrl: formText(data,"amazon_url"), affiliateUrl: formText(data,"affiliate_url"), imageUrl,
+    seoMetadata: (() => {
+      const values = ["seo_ar_title","seo_ar_description","seo_ar_keywords","seo_en_title","seo_en_description","seo_en_keywords"].map(key=>formText(data,key));
+      if (!values.some(Boolean)) return null;
+      return {
+        ar: { title: values[0], description: values[1], keywords: values[2].split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_ar_alt") },
+        en: { title: values[3], description: values[4], keywords: values[5].split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_en_alt") },
+        suggestedSlug: formText(data,"slug"), generatedAt: new Date().toISOString(), model: "manual-edit"
+      };
+    })(),
     category: formText(data,"category"), subcategory: formText(data,"subcategory"),
   };
 }
-function validate(input: ReturnType<typeof readInput>) {
+function validate(input: ReturnType<typeof readInput>, requireSource = true) {
   if (!["books","products"].includes(input.section)) return false;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug)) return false;
   if (!input.title && !input.titleEn) return false;
-  if (input.title.length>180 || input.titleEn.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
-  if (!input.amazonUrl || !/^https:\/\//i.test(input.amazonUrl)) return false;
+  if (input.title.length>180 || input.titleEn.length>180 || input.author.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
+  if (requireSource && (!input.amazonUrl || !/^https:\/\//i.test(input.amazonUrl))) return false;
+  if (input.amazonUrl && !/^https:\/\//i.test(input.amazonUrl)) return false;
+  if (input.affiliateUrl && !/^https:\/\//i.test(input.affiliateUrl)) return false;
   if (input.imageUrl && !/^https:\/\//i.test(input.imageUrl)) return false;
   return true;
 }
 function refresh() {
-  revalidatePath("/admin/affiliate"); revalidatePath("/"); revalidatePath("/amazon-books"); revalidatePath("/amazon-products");
+  revalidatePath("/admin"); revalidatePath("/admin/affiliate"); revalidatePath("/"); revalidatePath("/amazon-books"); revalidatePath("/amazon-products");
 }
 export async function createAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
@@ -40,22 +51,30 @@ export async function createAffiliateProductAction(data: FormData) {
 export async function updateAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const input=readInput(data);
-  if (!input.id || !validate(input)) redirect("/admin/affiliate?error=validation");
+  const target = input.section === "books" ? "/admin?tab=affiliate-books" : "/admin/affiliate";
+  const separator = target.includes("?") ? "&" : "?";
+  if (!input.id || !validate(input, false)) redirect(target + separator + "error=validation");
   try { await updateAffiliateProduct(input); }
-  catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":"/admin/affiliate?error=save"); }
-  refresh(); redirect("/admin/affiliate?updated=1");
+  catch (error) { const code=(error as {code?:string})?.code; redirect(target + separator + (code==="23505"?"error=duplicate":"error=save")); }
+  refresh();
+  if (input.section === "books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  redirect("/admin/affiliate?updated=1");
 }
 export async function changeAffiliateProductStatusAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
-  catch (error) { const message=error instanceof Error?error.message:""; redirect("/admin/affiliate?error="+(message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish")); }
-  refresh(); redirect("/admin/affiliate?updated=1");
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish"; const target=formText(data,"return_to")==="affiliate-books"?"/admin?tab=affiliate-books":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  refresh();
+  if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  redirect("/admin/affiliate?updated=1");
 }
 export async function deleteAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); if(!id) redirect("/admin/affiliate?error=validation");
-  try { await deleteAffiliateProduct(id); } catch { redirect("/admin/affiliate?error=delete"); }
-  refresh(); redirect("/admin/affiliate?deleted=1");
+  try { await deleteAffiliateProduct(id); } catch { const target=formText(data,"return_to")==="affiliate-books"?"/admin?tab=affiliate-books":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
+  refresh();
+  if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateDeleted=1");
+  redirect("/admin/affiliate?deleted=1");
 }
