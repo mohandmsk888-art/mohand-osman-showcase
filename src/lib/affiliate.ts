@@ -33,7 +33,7 @@ export function verifiedAffiliateUrl(value: string | null): string | null {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:") return null;
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
     const isAmazon = ["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"].some(domain => host === domain || host.endsWith("." + domain));
     return isAmazon || host === "amzn.to" ? url.toString() : null;
   } catch { return null; }
@@ -86,11 +86,11 @@ export async function updateAffiliateProduct(input: {
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = parseAmazonProductUrl(input.amazonUrl);
-  const affiliate = input.affiliateUrl ? parseAmazonProductUrl(input.affiliateUrl) : null;
+  const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   const result = await db.query(
     `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=$3,asin=$4,author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=$10,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
-    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate?.url || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
