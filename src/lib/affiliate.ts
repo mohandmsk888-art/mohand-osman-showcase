@@ -28,6 +28,16 @@ export function parseAmazonProductUrl(value: string): { url: string; asin: strin
     || parsed.searchParams.get("asin") || null;
   return { url, asin: asin && /^[A-Z0-9]{10}$/i.test(asin) ? asin.toUpperCase() : null, marketplace };
 }
+export function verifiedAffiliateUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+    const isAmazon = ["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"].some(domain => host === domain || host.endsWith("." + domain));
+    return isAmazon || host === "amzn.to" ? url.toString() : null;
+  } catch { return null; }
+}
 export function affiliateProductsEnabled() {
   return process.env.AMAZON_PRODUCTS_ASSOCIATES_ENABLED === "true"
     && Boolean(process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim());
@@ -36,7 +46,7 @@ function tagFor(section: AffiliateSection) {
   return section === "books" ? (process.env.AMAZON_ASSOCIATES_TAG?.trim() || "mohandosmanst-20") : process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim();
 }
 export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "amazon_url" | "affiliate_url">): string | null {
-  const explicitAffiliateUrl = product.affiliate_url ? verifiedAmazonUrl(product.affiliate_url) : null;
+  const explicitAffiliateUrl = verifiedAffiliateUrl(product.affiliate_url);
   if (explicitAffiliateUrl) return explicitAffiliateUrl;
   const verified = verifiedAmazonUrl(product.amazon_url);
   if (!verified) return null;
@@ -62,12 +72,12 @@ export async function createAffiliateProduct(input: {
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = parseAmazonProductUrl(input.amazonUrl);
-  const affiliate = input.affiliateUrl ? parseAmazonProductUrl(input.affiliateUrl) : null;
+  const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   await db.query(
     `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
-    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate?.url || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 export async function updateAffiliateProduct(input: {
@@ -91,7 +101,7 @@ export async function setAffiliateProductStatus(id: string, status: "draft" | "p
   if (!product) throw new Error("Affiliate product not found");
   if (status === "published") {
     if (!parseAmazonProductUrl(product.amazon_url)) throw new Error("A valid Amazon source URL is required");
-    if (!product.affiliate_url || !parseAmazonProductUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
+    if (!verifiedAffiliateUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
     if (product.section === "books" && !tagFor("books")) throw new Error("Configure AMAZON_ASSOCIATES_TAG before publishing affiliate books");
     if (product.section === "products" && !affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
   }
