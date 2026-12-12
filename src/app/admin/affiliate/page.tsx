@@ -18,7 +18,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     validation:"Check the required fields, Amazon URL, image URL, and slug.",
     duplicate:"This slug is already in use. Choose a different one.",
     save:"The affiliate product could not be saved. Check the Amazon link and try again.",
-    publish:"A valid Amazon product URL is required before publishing.",
+    publish:"Add a valid public Amazon source URL and your separate Amazon Associates affiliate URL before publishing.",
     locked:"Amazon Products publishing is locked until the separate Associates approval and tracking tag are configured.",
     tag:"Set AMAZON_ASSOCIATES_TAG in Vercel before publishing Amazon Books.",
     delete:"The affiliate product could not be deleted."
@@ -26,7 +26,7 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     validation:"راجع الحقول المطلوبة ورابط أمازون والصورة ومعرّف الرابط.",
     duplicate:"معرّف الرابط مستخدم بالفعل. اختر معرّفًا آخر.",
     save:"تعذر حفظ منتج العمولة. راجع رابط أمازون وحاول مجددًا.",
-    publish:"يجب إضافة رابط صحيح لمنتج أمازون قبل النشر.",
+    publish:"أضف رابط أمازون العام لجلب البيانات ورابط العمولة المنفصل قبل النشر.",
     locked:"نشر Amazon Products متوقف حتى قبول البرنامج الآخر وإعداد معرّف التتبع.",
     tag:"أضف AMAZON_ASSOCIATES_TAG في Vercel قبل نشر كتب العمولة.",
     delete:"تعذر حذف منتج العمولة."
