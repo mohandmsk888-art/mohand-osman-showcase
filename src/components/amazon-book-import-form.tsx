@@ -54,8 +54,12 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!seo) return;
-    setSaving(true); setError(""); setSuccess("");
+    setError(""); setSuccess("");
+    if (!seo) { setError(en ? "SEO data is not ready. Re-import the book details and try again." : "بيانات SEO غير جاهزة. أعد استخراج بيانات الكتاب ثم حاول مرة أخرى."); return; }
+    if (!title.trim()) { setError(en ? "Enter the English book title." : "أدخل عنوان الكتاب بالإنجليزية."); return; }
+    if (!description.trim()) { setError(en ? "Enter the English book description. The Arabic description is optional." : "أدخل وصف الكتاب بالإنجليزية. الوصف العربي اختياري."); return; }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) { setError(en ? "The page slug must use lowercase English letters and numbers, separated by hyphens." : "يجب أن يتكون معرّف الصفحة من أحرف إنجليزية صغيرة وأرقام، وتفصل بينها شرطات."); return; }
+    setSaving(true);
     try {
       const form = new FormData(event.currentTarget);
       const images = String(form.get("image_urls") || "").split(/\r?\n/).map(value => value.trim()).filter(Boolean);
@@ -91,7 +95,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       <p className="text-xs" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
     </section> : null}
 
-    {result && result.productType === "book" && seo ? <form onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
+    {result && result.productType === "book" && seo ? <form noValidate onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="kicker">REVIEW BEFORE SAVING</p><h2 className="mt-2 text-xl font-black">{en ? "Review imported book details" : "مراجعة بيانات الكتاب المستخرجة"}</h2></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">{en ? "Draft only" : "مسودة فقط"}</span></div>
       <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
       {!result.aiAvailable ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? "Cloudflare AI was not available or Amazon returned limited data. Review and complete every field manually before saving." : "الذكاء الاصطناعي غير متاح حاليًا أو أن أمازون أعادت بيانات محدودة. راجع الحقول وأكمل الناقص يدويًا قبل الحفظ."}</p> : <p className="text-sm text-green-700">{en ? "AI content generated. Please review all fields." : "تم إنشاء المحتوى بالذكاء الاصطناعي. يرجى مراجعة جميع الحقول."}</p>}
@@ -105,7 +109,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       <label className="block text-sm font-bold">{en ? "Book category (optional)" : "تصنيف الكتاب (اختياري)"}<input value={category} onChange={event => setCategory(event.target.value)} maxLength={100} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Original English description" : "الوصف الإنجليزي الأصلي"}<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={5000} rows={6} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Arabic book description (optional)" : "الوصف بالعربية (اختياري)"}<textarea value={descriptionAr} onChange={event => setDescriptionAr(event.target.value)} maxLength={5000} rows={6} dir="rtl" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
-      <label className="block text-sm font-bold">{en ? "Product page slug" : "معرّف رابط صفحة الكتاب"}<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={event => setSlug(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Product page slug" : "معرّف رابط صفحة الكتاب"}<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={event => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80))} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <div className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-black">{en ? "SEO review" : "مراجعة بيانات SEO"}</h3>
         <label className="mt-3 block text-sm font-bold">{en ? "SEO title (English)" : "عنوان SEO بالإنجليزية"}<input value={seo.en.title} onChange={event => setSeo(current => current ? {...current,en:{...current.en,title:event.target.value}} : current)} dir="ltr" maxLength={180} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
         <label className="mt-3 block text-sm font-bold">{en ? "SEO description (English)" : "وصف SEO بالإنجليزية"}<textarea value={seo.en.description} onChange={event => setSeo(current => current ? {...current,en:{...current.en,description:event.target.value}} : current)} dir="ltr" rows={3} maxLength={320} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
@@ -113,7 +117,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
         <details className="mt-4"><summary className="cursor-pointer text-sm font-bold">{en ? "View Arabic SEO" : "عرض SEO بالعربية"}</summary><div className="mt-3 grid gap-3"><p className="text-sm font-bold">{seo.ar.title}</p><p className="text-sm">{seo.ar.description}</p><p className="text-xs text-[var(--muted)]">{seo.ar.keywords.join("، ")}</p></div></details>
       </div>
       <div><h3 className="font-black">{en ? "Book cover image" : "صورة غلاف الكتاب"}</h3><ImageUploadField key={result.asin} locale={locale} initialUrls={result.image ? [result.image] : []} multiple={false} name="image_urls" hint={en ? "The detected cover is preselected. Remove it to replace it with your own KDP cover, or upload a different cover." : "الغلاف المستخرج محدد تلقائيًا. أزله لاستبداله بغلاف KDP الخاص بك، أو ارفع غلافًا آخر."} /></div>
-      <button type="submit" disabled={saving || !title.trim() || !description.trim() || !slug.trim() || !seo} className="btn btn-dark w-full">{saving ? (en ? "Saving draft…" : "جارٍ حفظ المسودة…") : (en ? "Save as draft for review" : "حفظ كمسودة للمراجعة")}</button>
+      <button type="submit" disabled={saving} className="btn btn-dark w-full">{saving ? (en ? "Saving draft…" : "جارٍ حفظ المسودة…") : (en ? "Save as draft for review" : "حفظ كمسودة للمراجعة")}</button>
       <p className="text-center text-xs text-[var(--muted)]">{en ? "Nothing is published automatically. You remain in control of publishing." : "لن يتم نشر أي شيء تلقائيًا. أنت وحدك تتحكم في النشر."}</p>
     </form> : null}
   </div>;
