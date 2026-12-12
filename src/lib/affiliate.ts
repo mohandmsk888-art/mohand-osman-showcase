@@ -34,7 +34,7 @@ export function verifiedAffiliateUrl(value: string | null): string | null {
     const url = new URL(value);
     if (url.protocol !== "https:") return null;
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    const isAmazon = ["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"].some(domain => host === domain || host.endsWith("." + domain));
+    const isAmazon = host === "link.amazon" || ["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"].some(domain => host === domain || host.endsWith("." + domain));
     return isAmazon || host === "amzn.to" ? url.toString() : null;
   } catch { return null; }
 }
