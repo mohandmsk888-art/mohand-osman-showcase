@@ -26,12 +26,13 @@ function readInput(data: FormData) {
     category: formText(data,"category"), subcategory: formText(data,"subcategory"),
   };
 }
-function validate(input: ReturnType<typeof readInput>) {
+function validate(input: ReturnType<typeof readInput>, requireSource = true) {
   if (!["books","products"].includes(input.section)) return false;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug)) return false;
   if (!input.title && !input.titleEn) return false;
   if (input.title.length>180 || input.titleEn.length>180 || input.author.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
-  if (!input.amazonUrl || !/^https:\/\//i.test(input.amazonUrl)) return false;
+  if (requireSource && (!input.amazonUrl || !/^https:\/\//i.test(input.amazonUrl))) return false;
+  if (input.amazonUrl && !/^https:\/\//i.test(input.amazonUrl)) return false;
   if (input.affiliateUrl && !/^https:\/\//i.test(input.affiliateUrl)) return false;
   if (input.imageUrl && !/^https:\/\//i.test(input.imageUrl)) return false;
   return true;
@@ -52,7 +53,7 @@ export async function updateAffiliateProductAction(data: FormData) {
   const input=readInput(data);
   const target = input.section === "books" ? "/admin?tab=affiliate-books" : "/admin/affiliate";
   const separator = target.includes("?") ? "&" : "?";
-  if (!input.id || !validate(input)) redirect(target + separator + "error=validation");
+  if (!input.id || !validate(input, false)) redirect(target + separator + "error=validation");
   try { await updateAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(target + separator + (code==="23505"?"error=duplicate":"error=save")); }
   refresh();
