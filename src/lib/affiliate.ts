@@ -5,8 +5,8 @@ export type AffiliateSection = "books" | "products";
 export type AffiliateMarketplace = "amazon.com" | "amazon.co.uk" | "amazon.eg" | "amazon.sa" | "amazon.ae";
 export type AffiliateProduct = {
   id: string; slug: string; section: AffiliateSection; marketplace: AffiliateMarketplace;
-  asin: string | null; title: string; title_en: string | null; description: string;
-  description_en: string; image_url: string | null; amazon_url: string;
+  asin: string | null; author: string; title: string; title_en: string | null; description: string;
+  description_en: string; image_url: string | null; amazon_url: string; affiliate_url: string | null;
   category: string; subcategory: string; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
@@ -15,7 +15,7 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const columns = "id,slug,section,marketplace,asin,title,title_en,description,description_en,image_url,amazon_url,category,subcategory,status,featured,seo_metadata";
+const columns = "id,slug,section,marketplace,asin,author,title,title_en,description,description_en,image_url,amazon_url,affiliate_url,category,subcategory,status,featured,seo_metadata";
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
@@ -35,7 +35,9 @@ export function affiliateProductsEnabled() {
 function tagFor(section: AffiliateSection) {
   return section === "books" ? (process.env.AMAZON_ASSOCIATES_TAG?.trim() || "mohandosmanst-20") : process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim();
 }
-export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "amazon_url">): string | null {
+export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "amazon_url" | "affiliate_url">): string | null {
+  const explicitAffiliateUrl = product.affiliate_url ? verifiedAmazonUrl(product.affiliate_url) : null;
+  if (explicitAffiliateUrl) return explicitAffiliateUrl;
   const verified = verifiedAmazonUrl(product.amazon_url);
   if (!verified) return null;
   if (product.section === "products" && !affiliateProductsEnabled()) return null;
@@ -55,38 +57,41 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
   return result.rows as AffiliateProduct[];
 }
 export async function createAffiliateProduct(input: {
-  slug: string; section: AffiliateSection; title: string; titleEn: string; description: string;
-  descriptionEn: string; amazonUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
+  slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
+  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
-  const amazon = parseAmazonProductUrl(input.amazonUrl);
-  if (!amazon) throw new Error("Invalid Amazon URL");
+  const source = parseAmazonProductUrl(input.amazonUrl);
+  const affiliate = input.affiliateUrl ? parseAmazonProductUrl(input.affiliateUrl) : null;
+  if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   await db.query(
-    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,title,title_en,description,description_en,amazon_url,image_url,category,subcategory,status,seo_metadata)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'draft',$13::jsonb)`,
-    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
+    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate?.url || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 export async function updateAffiliateProduct(input: {
-  id: string; slug: string; section: AffiliateSection; title: string; titleEn: string; description: string;
-  descriptionEn: string; amazonUrl: string; imageUrl: string; category: string; subcategory: string;
+  id: string; slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
+  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
-  const amazon = parseAmazonProductUrl(input.amazonUrl);
-  if (!amazon) throw new Error("Invalid Amazon URL");
+  const source = parseAmazonProductUrl(input.amazonUrl);
+  const affiliate = input.affiliateUrl ? parseAmazonProductUrl(input.affiliateUrl) : null;
+  if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   const result = await db.query(
-    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=$3,asin=$4,title=$5,title_en=$6,description=$7,description_en=$8,amazon_url=$9,image_url=$10,category=$11,subcategory=$12,updated_at=now() WHERE id=$13 RETURNING id`,
-    [input.slug,input.section,amazon.marketplace,amazon.asin,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,amazon.url,input.imageUrl || null,input.category,input.subcategory,input.id]
+    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=$3,asin=$4,author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=$10,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate?.url || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
 export async function setAffiliateProductStatus(id: string, status: "draft" | "published") {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
-  const result = await db.query(`SELECT section,amazon_url FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
-  const product = result.rows[0] as { section: AffiliateSection; amazon_url: string } | undefined;
+  const result = await db.query(`SELECT section,amazon_url,affiliate_url FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
+  const product = result.rows[0] as { section: AffiliateSection; amazon_url: string; affiliate_url: string | null } | undefined;
   if (!product) throw new Error("Affiliate product not found");
   if (status === "published") {
-    if (!parseAmazonProductUrl(product.amazon_url)) throw new Error("A valid Amazon product URL is required");
+    if (!parseAmazonProductUrl(product.amazon_url)) throw new Error("A valid Amazon source URL is required");
+    if (!product.affiliate_url || !parseAmazonProductUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
     if (product.section === "books" && !tagFor("books")) throw new Error("Configure AMAZON_ASSOCIATES_TAG before publishing affiliate books");
     if (product.section === "products" && !affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
   }
