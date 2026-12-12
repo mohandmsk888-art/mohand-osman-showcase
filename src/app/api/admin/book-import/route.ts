@@ -214,7 +214,9 @@ export async function POST(request: Request) {
     const pageIsbn = extractIsbn(html);
     const catalogueFacts = await fallbackBookData(pageIsbn || asin);
     const facts: Facts = {
-      title: amazonFacts.title || catalogueFacts.title || "",
+      // Prefer a bibliographic catalogue's actual title field over Amazon's SEO heading,
+      // which often concatenates the title, subtitle, and keyword-rich parenthetical text.
+      title: usableBookTitle(catalogueFacts.title) || usableBookTitle(amazonFacts.title) || "",
       author: amazonFacts.author || catalogueFacts.author || "",
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
@@ -277,9 +279,9 @@ export async function POST(request: Request) {
       fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
     }
 
-    const rawTitle = usableBookTitle(generated.title) || facts.title;
-    // Keep the main book title only; Amazon often appends a subtitle after a colon.
-    const title = clean(rawTitle, 180);
+    // The title is bibliographic source data, not AI-generated copy. Keep it unchanged
+    // so the model cannot append subtitles, sales keywords, or invented wording.
+    const title = clean(facts.title, 180);
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
