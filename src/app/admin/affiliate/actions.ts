@@ -11,9 +11,18 @@ function readInput(data: FormData) {
   const imageUrl = imageUrls[0] || formText(data,"image_url");
   return {
     id: formText(data,"id"), slug: formText(data,"slug").toLowerCase(), section,
-    title: formText(data,"title"), titleEn: formText(data,"title_en"),
+    title: formText(data,"title"), titleEn: formText(data,"title_en"), author: formText(data,"author"),
     description: formText(data,"description"), descriptionEn: formText(data,"description_en"),
-    amazonUrl: formText(data,"amazon_url"), imageUrl,
+    amazonUrl: formText(data,"amazon_url"), affiliateUrl: formText(data,"affiliate_url"), imageUrl,
+    seoMetadata: (() => {
+      const values = ["seo_ar_title","seo_ar_description","seo_ar_keywords","seo_en_title","seo_en_description","seo_en_keywords"].map(key=>formText(data,key));
+      if (!values.some(Boolean)) return null;
+      return {
+        ar: { title: values[0], description: values[1], keywords: values[2].split(",").map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_ar_alt") },
+        en: { title: values[3], description: values[4], keywords: values[5].split(",").map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_en_alt") },
+        suggestedSlug: formText(data,"slug"), generatedAt: new Date().toISOString(), model: "manual-edit"
+      };
+    })(),
     category: formText(data,"category"), subcategory: formText(data,"subcategory"),
   };
 }
@@ -21,8 +30,9 @@ function validate(input: ReturnType<typeof readInput>) {
   if (!["books","products"].includes(input.section)) return false;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug)) return false;
   if (!input.title && !input.titleEn) return false;
-  if (input.title.length>180 || input.titleEn.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
+  if (input.title.length>180 || input.titleEn.length>180 || input.author.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
   if (!input.amazonUrl || !/^https:\/\//i.test(input.amazonUrl)) return false;
+  if (input.affiliateUrl && !/^https:\/\//i.test(input.affiliateUrl)) return false;
   if (input.imageUrl && !/^https:\/\//i.test(input.imageUrl)) return false;
   return true;
 }
