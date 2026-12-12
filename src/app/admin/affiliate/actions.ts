@@ -53,7 +53,9 @@ export async function updateAffiliateProductAction(data: FormData) {
   if (!input.id || !validate(input)) redirect("/admin/affiliate?error=validation");
   try { await updateAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":"/admin/affiliate?error=save"); }
-  refresh(); redirect("/admin/affiliate?updated=1");
+  refresh();
+  if (input.section === "books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  redirect("/admin/affiliate?updated=1");
 }
 export async function changeAffiliateProductStatusAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
@@ -61,11 +63,15 @@ export async function changeAffiliateProductStatusAction(data: FormData) {
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
   catch (error) { const message=error instanceof Error?error.message:""; redirect("/admin/affiliate?error="+(message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish")); }
-  refresh(); redirect("/admin/affiliate?updated=1");
+  refresh();
+  if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  redirect("/admin/affiliate?updated=1");
 }
 export async function deleteAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); if(!id) redirect("/admin/affiliate?error=validation");
   try { await deleteAffiliateProduct(id); } catch { redirect("/admin/affiliate?error=delete"); }
-  refresh(); redirect("/admin/affiliate?deleted=1");
+  refresh();
+  if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateDeleted=1");
+  redirect("/admin/affiliate?deleted=1");
 }
