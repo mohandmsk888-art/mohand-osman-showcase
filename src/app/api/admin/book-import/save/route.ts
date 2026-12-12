@@ -26,21 +26,23 @@ export async function POST(request: Request) {
     const category = textValue(data.category, 100);
     const description = textValue(data.description, 5000);
     const slug = textValue(data.slug, 90).toLowerCase();
-    const amazonUrl = verifiedAmazonUrl(textValue(data.amazonUrl, 2000));
+    const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
+    const affiliateUrl = verifiedAmazonUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
-    if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
+    if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
-    // The affiliate schema has no dedicated author column, so preserve the author in the saved English description.
-    const affiliateDescription = author ? `By ${author}\n\n${description}` : description;
+    const affiliateDescription = description;
     await createAffiliateProduct({
       slug,
       section: "books",
       title,
       titleEn: title,
+      author,
       description: "",
       descriptionEn: affiliateDescription,
       amazonUrl,
+      affiliateUrl: affiliateUrl || "",
       imageUrl,
       category,
       subcategory: "",
