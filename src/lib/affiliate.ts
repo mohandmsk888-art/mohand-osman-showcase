@@ -42,21 +42,9 @@ export function affiliateProductsEnabled() {
   return process.env.AMAZON_PRODUCTS_ASSOCIATES_ENABLED === "true"
     && Boolean(process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim());
 }
-function tagFor(section: AffiliateSection) {
-  return section === "books" ? (process.env.AMAZON_ASSOCIATES_TAG?.trim() || "mohandosmanst-20") : process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim();
-}
-export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "amazon_url" | "affiliate_url">): string | null {
+export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" | "affiliate_url">): string | null {
   if (product.section === "products" && !affiliateProductsEnabled()) return null;
-  const explicitAffiliateUrl = verifiedAffiliateUrl(product.affiliate_url);
-  if (explicitAffiliateUrl) return explicitAffiliateUrl;
-  const verified = verifiedAmazonUrl(product.amazon_url);
-  if (!verified) return null;
-  if (product.section === "products" && !affiliateProductsEnabled()) return null;
-  const tag = tagFor(product.section);
-  if (!tag || !/^[A-Za-z0-9-]+$/.test(tag)) return null;
-  const url = new URL(verified);
-  url.searchParams.set("tag", tag);
-  return url.toString();
+  return verifiedAffiliateUrl(product.affiliate_url);
 }
 export async function listAffiliateProducts(section: AffiliateSection, publicOnly = true): Promise<AffiliateProduct[]> {
   const db = getPool(); if (!db) return [];
@@ -103,7 +91,6 @@ export async function setAffiliateProductStatus(id: string, status: "draft" | "p
   if (status === "published") {
     if (!parseAmazonProductUrl(product.amazon_url)) throw new Error("A valid Amazon source URL is required");
     if (!verifiedAffiliateUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
-    if (product.section === "books" && !tagFor("books")) throw new Error("Configure AMAZON_ASSOCIATES_TAG before publishing affiliate books");
     if (product.section === "products" && !affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
   }
   await db.query("UPDATE public.affiliate_products SET status=$1,updated_at=now() WHERE id=$2", [status,id]);
