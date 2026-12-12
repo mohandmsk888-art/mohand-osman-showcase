@@ -18,6 +18,7 @@ function slugify(value: string) {
 export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
   const en = locale === "en";
   const [amazonUrl, setAmazonUrl] = useState("");
+  const [affiliateUrl, setAffiliateUrl] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
@@ -39,6 +40,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       if (!response.ok) throw new Error(data.error || "تعذر تحليل رابط أمازون.");
       const imported = data as ImportResult;
       setResult(imported);
+      setAffiliateUrl("");
       if (imported.productType !== "book") { setSeo(null); return; }
       setTitle(imported.title || ""); setAuthor(imported.author || "");
       setCategory(imported.category || ""); setDescription(imported.description || "");
@@ -54,7 +56,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     try {
       const form = new FormData(event.currentTarget);
       const images = String(form.get("image_urls") || "").split("\n").map(value => value.trim()).filter(Boolean);
-      const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author, category, description, slug, amazonUrl, images, seo }) });
+      const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, author, category, description, slug, sourceAmazonUrl: amazonUrl, affiliateUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
       setSuccess(en
@@ -67,10 +69,10 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
   const seoKeywords = useMemo(() => seo?.en.keywords.join(", ") || "", [seo]);
   return <div className="mt-6 grid gap-6">
     <form onSubmit={analyze} className="rounded-2xl border border-[var(--line)] bg-white p-5">
-      <label className="block text-sm font-bold">{en ? "Amazon book URL" : "رابط الكتاب على أمازون"}
+      <label className="block text-sm font-bold">{en ? "Public Amazon product URL (for fetching data only)" : "رابط أمازون العام (لجلب البيانات فقط)"}
         <input required type="url" value={amazonUrl} onChange={event => setAmazonUrl(event.target.value)} placeholder="https://www.amazon.com/dp/..." dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" />
       </label>
-      <p className="mt-2 text-xs leading-6 text-[var(--muted)]">{en ? "Use a direct product page URL. SiteStripe links are supported when they point directly to an Amazon product." : "استخدم رابط صفحة المنتج مباشرة. يمكن استخدام رابط SiteStripe إذا كان يفتح صفحة المنتج مباشرة."}</p>
+      <p className="mt-2 text-xs leading-6 text-[var(--muted)]">{en ? "This link is only used to retrieve the book details. Visitors will never use it." : "هذا الرابط مخصص لاستخراج بيانات الكتاب فقط، ولن يستخدمه الزوار عند الضغط."}</p>
       <button type="submit" disabled={busy || !amazonUrl.trim()} className="btn btn-dark mt-4 w-full">{busy ? (en ? "Reading Amazon and generating content…" : "جارٍ قراءة أمازون وإنشاء المحتوى…") : (en ? "Extract book data and generate content" : "استخراج بيانات الكتاب وإنشاء المحتوى")}</button>
     </form>
 
@@ -93,7 +95,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       {!result.fieldsFound.title ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{en ? "Amazon did not provide a verifiable book title. The title field was intentionally left blank instead of using a generic Amazon page heading. Enter the exact book title manually before saving." : "لم توفر أمازون عنوانًا موثوقًا للكتاب. تركنا خانة العنوان فارغة بدلًا من استخدام عنوان عام لصفحة أمازون. أدخل عنوان الكتاب الصحيح يدويًا قبل الحفظ."}</p> : null}
       {result.fetchNote ? <p className="text-xs text-[var(--muted)]">{result.fetchNote}</p> : null}
       {result.image ? <div className="grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-[220px_1fr] sm:items-center"><div className="mx-auto aspect-[2/3] w-full max-w-[220px] overflow-hidden rounded-lg bg-[var(--surface)]"><img src={result.image} alt={en ? "Detected book cover" : "غلاف الكتاب المستخرج"} onError={event => { event.currentTarget.style.display = "none"; }} className="h-full w-full object-cover object-center" /></div><p className="text-sm leading-7 text-[var(--muted)]">{en ? "A cover was found in a public book catalogue. It is selected automatically and will be saved with this draft. You can remove it below and upload your own KDP cover instead." : "تم العثور على الغلاف في فهرس كتب عام. تم اختياره تلقائيًا وسيُحفظ مع المسودة. يمكنك إزالته بالأسفل ورفع غلاف KDP الخاص بك بدلًا منه."}</p></div> : null}
-      <label className="block text-sm font-bold">{en ? "English book title" : "عنوان الكتاب بالإنجليزية"}<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Your Amazon Associates affiliate link (visitor destination)" : "رابط العمولة الخاص بك (رابط انتقال الزوار)"}<input type="url" value={affiliateUrl} onChange={event => setAffiliateUrl(event.target.value)} placeholder="https://www.amazon.com/dp/...?tag=yourtag-20" dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{en ? "This is the exact link visitors will click. Add your SiteStripe / Associates link here; it is stored separately from the public source URL." : "هذا هو الرابط الذي سيضغط عليه الزوار. ضع رابط SiteStripe أو رابط Associates هنا؛ وسيُحفظ منفصلًا عن رابط جلب البيانات."}</span></label>\n      <label className="block text-sm font-bold">{en ? "English book title" : "عنوان الكتاب بالإنجليزية"}<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Author (optional)" : "المؤلف (اختياري)"}<input value={author} onChange={event => setAuthor(event.target.value)} maxLength={180} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Book category (optional)" : "تصنيف الكتاب (اختياري)"}<input value={category} onChange={event => setCategory(event.target.value)} maxLength={100} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Original English description" : "الوصف الإنجليزي الأصلي"}<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={5000} rows={6} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
