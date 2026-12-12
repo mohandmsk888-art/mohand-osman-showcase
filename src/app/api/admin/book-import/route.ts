@@ -229,7 +229,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         asin: asin.toUpperCase(),
         marketplace: parsedUrl.hostname,
-        amazonUrl,
+        sourceAmazonUrl: amazonUrl,
         productType,
         classificationReason: productType === "not_book"
           ? "This Amazon URL appears to identify a non-book product."
@@ -284,7 +284,7 @@ export async function POST(request: Request) {
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const description = clean(generated.description, 5000) || facts.description;
     const seo = await generateProductSeo({ slug: title ? "book-import-preview" : "", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [], author });
-    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, amazonUrl, productType: "book", classificationReason: "", title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
+    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, sourceAmazonUrl: amazonUrl, productType: "book", classificationReason: "", title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "تعذر تحليل رابط أمازون.";
     return NextResponse.json({ error: message.slice(0, 240) }, { status: 500 });
