@@ -18,8 +18,8 @@ function readInput(data: FormData) {
       const values = ["seo_ar_title","seo_ar_description","seo_ar_keywords","seo_en_title","seo_en_description","seo_en_keywords"].map(key=>formText(data,key));
       if (!values.some(Boolean)) return null;
       return {
-        ar: { title: values[0], description: values[1], keywords: values[2].split(",").map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_ar_alt") },
-        en: { title: values[3], description: values[4], keywords: values[5].split(",").map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_en_alt") },
+        ar: { title: values[0], description: values[1], keywords: values[2].split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_ar_alt") },
+        en: { title: values[3], description: values[4], keywords: values[5].split(/[,،\n]+/).map(x=>x.trim()).filter(Boolean), imageAlt: formText(data,"seo_en_alt") },
         suggestedSlug: formText(data,"slug"), generatedAt: new Date().toISOString(), model: "manual-edit"
       };
     })(),
