@@ -21,15 +21,15 @@ export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const data = await request.json() as Record<string, unknown>;
-    const title = textValue(data.title, 180);
+    const title = textValue(data.title, 180);\n    const titleAr = textValue(data.titleAr, 180);
     const author = textValue(data.author, 180);
     const category = textValue(data.category, 100);
-    const description = textValue(data.description, 5000);
+    const description = textValue(data.description, 5000);\n    const descriptionAr = textValue(data.descriptionAr, 5000);
     const slug = textValue(data.slug, 90).toLowerCase();
     const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
     const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
-    if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
+    if (!title || !titleAr || !description || !descriptionAr || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
     const affiliateDescription = description;
