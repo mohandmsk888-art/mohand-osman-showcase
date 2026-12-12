@@ -6,7 +6,7 @@ import { ImageUploadField } from "@/components/image-upload-field";
 import type { ProductSeoMetadata } from "@/lib/products";
 
 type ImportResult = {
-  asin: string; marketplace: string; amazonUrl: string; title: string; author: string; category: string;
+  asin: string; marketplace: string; sourceAmazonUrl: string; title: string; author: string; category: string;
   description: string; image: string; seo?: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string; productType: "book" | "not_book" | "unverified"; classificationReason?: string;
   fieldsFound: { title: boolean; author: boolean; description: boolean; image: boolean };
 };
