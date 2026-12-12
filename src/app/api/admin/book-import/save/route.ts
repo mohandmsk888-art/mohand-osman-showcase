@@ -31,7 +31,12 @@ export async function POST(request: Request) {
     const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
     const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
-    if (!title || !description || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
+    if (!title) return NextResponse.json({ error: "أدخل عنوان الكتاب بالإنجليزية." }, { status: 400 });
+    if (!description) return NextResponse.json({ error: "أدخل وصف الكتاب بالإنجليزية. الوصف العربي اختياري." }, { status: 400 });
+    if (!slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)) return NextResponse.json({ error: "معرّف الرابط غير صالح. استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات فقط." }, { status: 400 });
+    if (!amazonUrl) return NextResponse.json({ error: "رابط أمازون الأصلي غير صالح أو مفقود. أعد استخراج الكتاب من رابط أمازون مباشر." }, { status: 400 });
+    if (data.affiliateUrl && !affiliateUrl) return NextResponse.json({ error: "رابط العمولة غير صالح. صححه أو اترك الخانة فارغة لحفظ المسودة." }, { status: 400 });
+    if (!validSeo(data.seo)) return NextResponse.json({ error: "بيانات SEO غير مكتملة. أعد استخراج بيانات الكتاب ثم حاول مرة أخرى." }, { status: 400 });
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
     const affiliateDescription = description;
