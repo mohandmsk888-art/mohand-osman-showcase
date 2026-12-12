@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
-import { createAffiliateProduct } from "@/lib/affiliate";
+import { createAffiliateProduct, verifiedAffiliateUrl } from "@/lib/affiliate";
 
 export const runtime = "nodejs";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const description = textValue(data.description, 5000);
     const slug = textValue(data.slug, 90).toLowerCase();
     const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
-    const affiliateUrl = verifiedAmazonUrl(textValue(data.affiliateUrl, 2000));
+    const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
     if (!title || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
     const imageUrl = images[0] || "";
