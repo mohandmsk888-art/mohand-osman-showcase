@@ -31,14 +31,14 @@ export async function POST(request: Request) {
     const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
     const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
-    if (!title || !titleAr || !description || !descriptionAr || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
+    if (!title || !description || !slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) || !amazonUrl || (data.affiliateUrl && !affiliateUrl) || !validSeo(data.seo)) return NextResponse.json({ error: "راجع العنوان ومعرّف الرابط ورابط أمازون وبيانات SEO." }, { status: 400 });
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
     const affiliateDescription = description;
     await createAffiliateProduct({
       slug,
       section: "books",
-      title: titleAr,
+      title: titleAr || title,
       titleEn: title,
       author,
       description: descriptionAr,
