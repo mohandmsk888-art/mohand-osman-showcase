@@ -284,9 +284,28 @@ export async function POST(request: Request) {
     const title = clean(facts.title, 180);
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100) || clean(facts.category, 100);
-    const description = clean(generated.description, 5000) || facts.description;
-    const seo = await generateProductSeo({ slug: title ? "book-import-preview" : "", title, title_en: title, description, description_en: description, category, product_type: "book", brand_slug: "mohand-osman", keywords: [], author });
-    return NextResponse.json({ asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, sourceAmazonUrl: amazonUrl, productType: "book", classificationReason: "", title, author, category, description, image: await verifiedImageUrl(facts.image), seo, aiAvailable, fetchNote, fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(facts.description), image: Boolean(facts.image) } });
+    const titleAr = clean(generated.title_ar, 180);
+    const descriptionEn = clean(generated.description_en, 5000) || facts.description;
+    const descriptionAr = clean(generated.description_ar, 5000);
+    const seo = await generateProductSeo({
+      slug: title ? "book-import-preview" : "",
+      title: titleAr || title,
+      title_en: title,
+      description: descriptionAr || descriptionEn,
+      description_en: descriptionEn,
+      category,
+      product_type: "book",
+      brand_slug: "mohand-osman",
+      keywords: [],
+      author,
+    });
+    return NextResponse.json({
+      asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, sourceAmazonUrl: amazonUrl,
+      productType: "book", classificationReason: "", title, titleAr, author, category,
+      description: descriptionEn, descriptionAr, image: await verifiedImageUrl(facts.image),
+      seo, aiAvailable, fetchNote,
+      fieldsFound: { title: Boolean(facts.title), author: Boolean(facts.author), description: Boolean(descriptionEn), image: Boolean(facts.image) },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "تعذر تحليل رابط أمازون.";
     return NextResponse.json({ error: message.slice(0, 240) }, { status: 500 });
