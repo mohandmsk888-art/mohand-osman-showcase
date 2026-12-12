@@ -38,10 +38,10 @@ export async function POST(request: Request) {
     await createAffiliateProduct({
       slug,
       section: "books",
-      title,
+      title: titleAr,
       titleEn: title,
       author,
-      description: "",
+      description: descriptionAr,
       descriptionEn: affiliateDescription,
       amazonUrl,
       affiliateUrl: affiliateUrl || "",
