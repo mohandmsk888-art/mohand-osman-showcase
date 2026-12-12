@@ -21,10 +21,12 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
   const [affiliateUrl, setAffiliateUrl] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [slug, setSlug] = useState("");
-  const [title, setTitle] = useState("");\n  const [titleAr, setTitleAr] = useState("");
+  const [title, setTitle] = useState("");
+  const [titleAr, setTitleAr] = useState("");
   const [author, setAuthor] = useState("");
   const [category, setCategory] = useState("");
-  const [description, setDescription] = useState("");\n  const [descriptionAr, setDescriptionAr] = useState("");
+  const [description, setDescription] = useState("");
+  const [descriptionAr, setDescriptionAr] = useState("");
   const [seo, setSeo] = useState<ProductSeoMetadata | null>(null);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,7 +57,8 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     setSaving(true); setError(""); setSuccess("");
     try {
       const form = new FormData(event.currentTarget);
-      const images = String(form.get("image_urls") || "").split("\n").map(value => value.trim()).filter(Boolean);
+      const images = String(form.get("image_urls") || "").split("
+").map(value => value.trim()).filter(Boolean);
       const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, titleAr, author, category, description, descriptionAr, slug, sourceAmazonUrl: amazonUrl, affiliateUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
@@ -97,10 +100,12 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       {result.image ? <div className="grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-[220px_1fr] sm:items-center"><div className="mx-auto aspect-[2/3] w-full max-w-[220px] overflow-hidden rounded-lg bg-[var(--surface)]"><img src={result.image} alt={en ? "Detected book cover" : "غلاف الكتاب المستخرج"} onError={event => { event.currentTarget.style.display = "none"; }} className="h-full w-full object-cover object-center" /></div><p className="text-sm leading-7 text-[var(--muted)]">{en ? "A cover was found in a public book catalogue. It is selected automatically and will be saved with this draft. You can remove it below and upload your own KDP cover instead." : "تم العثور على الغلاف في فهرس كتب عام. تم اختياره تلقائيًا وسيُحفظ مع المسودة. يمكنك إزالته بالأسفل ورفع غلاف KDP الخاص بك بدلًا منه."}</p></div> : null}
       <label className="block text-sm font-bold">{en ? "Your Amazon Associates affiliate link (visitor destination)" : "رابط العمولة الخاص بك (رابط انتقال الزوار)"}<input type="url" value={affiliateUrl} onChange={event => setAffiliateUrl(event.target.value)} placeholder="https://www.amazon.com/dp/...?tag=yourtag-20" dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /><span className="mt-1 block text-xs font-normal text-[var(--muted)]">{en ? "This is the exact link visitors will click. Add your SiteStripe / Associates link here. After saving, the public source URL is discarded and only this affiliate URL remains as the visitor destination." : "هذا هو الرابط الذي سيضغط عليه الزوار. ضع رابط SiteStripe أو رابط Associates هنا. بعد الحفظ يُحذف رابط جلب البيانات العام، ويبقى رابط العمولة وحده لانتقال الزوار."}</span></label>
       <label className="block text-sm font-bold">{en ? "English book title" : "عنوان الكتاب بالإنجليزية"}<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
-      <label className="block text-sm font-bold">{en ? "Arabic book title" : "عنوان الكتاب بالعربية"}<input required maxLength={180} value={titleAr} onChange={event => setTitleAr(event.target.value)} dir="rtl" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>\n      <label className="block text-sm font-bold">{en ? "Author (optional)" : "المؤلف (اختياري)"}<input value={author} onChange={event => setAuthor(event.target.value)} maxLength={180} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Arabic book title" : "عنوان الكتاب بالعربية"}<input required maxLength={180} value={titleAr} onChange={event => setTitleAr(event.target.value)} dir="rtl" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Author (optional)" : "المؤلف (اختياري)"}<input value={author} onChange={event => setAuthor(event.target.value)} maxLength={180} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Book category (optional)" : "تصنيف الكتاب (اختياري)"}<input value={category} onChange={event => setCategory(event.target.value)} maxLength={100} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <label className="block text-sm font-bold">{en ? "Original English description" : "الوصف الإنجليزي الأصلي"}<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={5000} rows={6} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
-      <label className="block text-sm font-bold">{en ? "Arabic book description" : "الوصف بالعربية"}<textarea required value={descriptionAr} onChange={event => setDescriptionAr(event.target.value)} maxLength={5000} rows={6} dir="rtl" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>\n      <label className="block text-sm font-bold">{en ? "Product page slug" : "معرّف رابط صفحة الكتاب"}<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={event => setSlug(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Arabic book description" : "الوصف بالعربية"}<textarea required value={descriptionAr} onChange={event => setDescriptionAr(event.target.value)} maxLength={5000} rows={6} dir="rtl" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
+      <label className="block text-sm font-bold">{en ? "Product page slug" : "معرّف رابط صفحة الكتاب"}<input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={event => setSlug(event.target.value)} dir="ltr" className="mt-2 w-full rounded-xl border border-[var(--line)] p-3" /></label>
       <div className="rounded-xl border border-[var(--line)] p-4"><h3 className="font-black">{en ? "SEO review" : "مراجعة بيانات SEO"}</h3>
         <label className="mt-3 block text-sm font-bold">{en ? "SEO title (English)" : "عنوان SEO بالإنجليزية"}<input value={seo.en.title} onChange={event => setSeo(current => current ? {...current,en:{...current.en,title:event.target.value}} : current)} dir="ltr" maxLength={180} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
         <label className="mt-3 block text-sm font-bold">{en ? "SEO description (English)" : "وصف SEO بالإنجليزية"}<textarea value={seo.en.description} onChange={event => setSeo(current => current ? {...current,en:{...current.en,description:event.target.value}} : current)} dir="ltr" rows={3} maxLength={320} className="mt-2 w-full rounded-lg border border-[var(--line)] p-3" /></label>
