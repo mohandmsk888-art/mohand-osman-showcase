@@ -7,7 +7,7 @@ import type { ProductSeoMetadata } from "@/lib/products";
 
 type ImportResult = {
   asin: string; marketplace: string; sourceAmazonUrl: string; title: string; author: string; category: string;
-  description: string; image: string; seo?: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string; productType: "book" | "not_book" | "unverified"; classificationReason?: string;
+  description: string; titleAr?: string; descriptionAr?: string; image: string; seo?: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string; productType: "book" | "not_book" | "unverified"; classificationReason?: string;
   fieldsFound: { title: boolean; author: boolean; description: boolean; image: boolean };
 };
 
@@ -46,6 +46,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       if (imported.productType !== "book") { setSeo(null); return; }
       setTitle(imported.title || ""); setAuthor(imported.author || "");
       setCategory(imported.category || ""); setDescription(imported.description || "");
+      setTitleAr(imported.titleAr || ""); setDescriptionAr(imported.descriptionAr || "");
       setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo || null);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحليل الرابط."); }
     finally { setBusy(false); }
@@ -57,8 +58,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     setSaving(true); setError(""); setSuccess("");
     try {
       const form = new FormData(event.currentTarget);
-      const images = String(form.get("image_urls") || "").split("
-").map(value => value.trim()).filter(Boolean);
+      const images = String(form.get("image_urls") || "").split(/\r?\n/).map(value => value.trim()).filter(Boolean);
       const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, titleAr, author, category, description, descriptionAr, slug, sourceAmazonUrl: amazonUrl, affiliateUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
