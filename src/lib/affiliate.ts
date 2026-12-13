@@ -95,16 +95,14 @@ export async function createAffiliateImageDraft(input: { section: AffiliateSecti
   // The schema requires title and slug. A private sentinel is stored as the title;
   // admin presentation/edit forms must render it as an empty field until completed.
   const pendingTitle = `__pending__${source.asin}`;
+  // Save the image and affiliate destination in the same INSERT so a failed
+  // database write cannot leave behind a draft without its image.
   await db.query(
     `INSERT INTO public.affiliate_products
       (slug,section,marketplace,asin,title,title_en,description,description_en,image_url,amazon_url,affiliate_url,category,subcategory,status,author,seo_metadata)
-     VALUES ($1,$2,$3,$4,$5,NULL,'','','',$6,$7,'','', 'draft','',NULL)`,
-    [slug,input.section,source.marketplace,source.asin,pendingTitle,null,affiliateUrl]
-  ).catch(async error => {
-    // Keep the affiliate URL exactly as entered; do not serialize or normalize it.
-    throw error;
-  });
-  await db.query("UPDATE public.affiliate_products SET image_url=$1, amazon_url=NULL WHERE slug=$2", [input.imageUrl,slug]);
+     VALUES ($1,$2,$3,$4,$5,NULL,'','',$6,NULL,$7,'','', 'draft','',NULL)`,
+    [slug,input.section,source.marketplace,source.asin,pendingTitle,input.imageUrl,affiliateUrl]
+  );
   return { slug, asin: source.asin, section: input.section };
 }
 
