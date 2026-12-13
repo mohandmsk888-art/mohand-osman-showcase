@@ -171,7 +171,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <form action={changeAffiliateProductStatusAction}><input type="hidden" name="return_to" value={activeTab}/><input type="hidden" name="id" value={item.id}/><input type="hidden" name="status" value={item.status==="published"?"draft":"published"}/><button className="text-xs font-bold underline" type="submit">{item.status==="published"?(en?"Unpublish":"إلغاء النشر"):(en?"Publish":"نشر")}</button></form>
               <form action={deleteAffiliateProductAction}><input type="hidden" name="return_to" value={activeTab}/><input type="hidden" name="id" value={item.id}/><button className="text-xs font-bold text-red-700 underline" type="submit">{en?"Delete":"حذف"}</button></form>
             </div>
-          </article>)}{!publishedAffiliateItems.length && <p className="rounded-lg bg-[var(--surface)] p-3 text-xs text-[var(--muted)]">{en?"No published products.":"لا توجد منتجات منشورة."}</p>}</section></>}}
+          </article>)}{!publishedAffiliateItems.length && <p className="rounded-lg bg-[var(--surface)] p-3 text-xs text-[var(--muted)]">{en?"No published products.":"لا توجد منتجات منشورة."}</p>}</section></>}
           {visibleProducts.length === 0 && visibleAffiliateItems.length === 0 ? <p className="text-sm text-[var(--muted)]">{en?"No products in this category yet.":"لا توجد منتجات في هذا القسم حتى الآن."}</p> : null}
         </div>
       </div>
