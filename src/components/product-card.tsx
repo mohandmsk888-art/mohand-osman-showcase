@@ -20,7 +20,7 @@ export default function ProductCard({product,locale="ar"}:{product:ShowcaseProdu
    <div className="p-5"><p className="text-xs text-[var(--muted)]">{product.brand_name}</p><Link href={`/books/${product.slug}`} className="mt-2 block font-bold">{title}</Link><p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--muted)]">{description}</p>
     <div className="mt-4 flex flex-wrap gap-2">
      <Link href={`/books/${product.slug}`} className="inline-flex items-center rounded-full border border-[var(--line)] px-3 py-2 text-sm font-bold">{en?"Product details →":"تفاصيل المنتج ←"}</Link>
-     {amazonHref?<a href={amazonHref} target="_blank" rel="nofollow sponsored noopener" className="inline-flex items-center rounded-full bg-[#18202b] px-3 py-2 text-sm font-bold text-white">{en?"View on Amazon ↗":"عرض على أمازون ↗"}</a>:null}
+     {amazonHref?<a href={amazonHref} target="_blank" rel="nofollow sponsored noopener" className="inline-flex items-center rounded-full bg-[#18202b] px-3 py-2 text-sm font-bold !text-white hover:!text-white visited:!text-white">{en?"View on Amazon ↗":"عرض على أمازون ↗"}</a>:null}
     </div>
    </div>
   </>}
