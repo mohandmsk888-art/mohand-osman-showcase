@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const imageUrl = String(body.imageUrl || "").trim();
     if (section !== "books" && section !== "products") return NextResponse.json({ error: "اختر نوع المنتج." }, { status: 400 });
     if (!verifiedAffiliateUrl(affiliateUrl)) return NextResponse.json({ error: "رابط العمولة غير صالح." }, { status: 400 });
-    if (!/^https:\\/\\//i.test(imageUrl)) return NextResponse.json({ error: "لم يتم توفير صورة صالحة." }, { status: 400 });
+    if (!imageUrl.startsWith("https://")) return NextResponse.json({ error: "لم يتم توفير صورة صالحة." }, { status: 400 });
 
     // Resolve again on save so the stored ASIN/marketplace come from the affiliate destination.
     const response = await fetch(affiliateUrl, {
