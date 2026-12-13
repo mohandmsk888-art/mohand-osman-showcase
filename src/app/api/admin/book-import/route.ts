@@ -272,8 +272,9 @@ export async function POST(request: Request) {
           fetchNote = [fetchNote, `Cloudflare AI request failed (HTTP ${response.status}).${detail}`].filter(Boolean).join(" ");
         }
       } catch (error) {
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "Unknown request or response error";
-        fetchNote = [fetchNote, `Cloudflare AI request/response error: ${clean(reason, 200)}`].filter(Boolean).join(" ");
+        // Keep provider/parser diagnostics in server logs; the review form should remain usable.
+        console.error("[book-import] Cloudflare AI generation failed:", error);
+        fetchNote = [fetchNote, "Cloudflare AI could not return valid structured content. The extracted book data and cover are preserved; you can complete the fields manually and save the draft."].filter(Boolean).join(" ");
       }
     } else if (!accountId || !token) {
       fetchNote = [fetchNote, "Cloudflare AI credentials are not configured for this deployment."].filter(Boolean).join(" ");
