@@ -122,7 +122,7 @@ async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
       if (!response.ok) continue;
       const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string; small?: string } }>;
       const edition = payload["ISBN:" + candidate];
-      if (edition?.title) {
+      if (edition?.title && edition.authors?.some(person => person.name?.trim())) {
         return {
           title: clean(edition.title, 250),
           author: clean((edition.authors || []).map(person => person.name || "").filter(Boolean).join(", "), 180),
