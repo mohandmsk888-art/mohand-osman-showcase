@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { getAdminPasswordState } from "@/lib/admin-password";
 
 const COOKIE_NAME = "mohand_admin_session";
 const SESSION_SECONDS = 60 * 60 * 8;
@@ -34,7 +35,10 @@ export async function isAdminAuthenticated() {
   if (!token) return false;
   try {
     const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"] });
-    return payload.role === "admin" && typeof payload.email === "string";
+    if (payload.role !== "admin" || typeof payload.email !== "string" || typeof payload.iat !== "number") return false;
+    const passwordState = await getAdminPasswordState();
+    if (passwordState.changedAt && payload.iat <= Math.floor(passwordState.changedAt.getTime() / 1000)) return false;
+    return true;
   } catch {
     return false;
   }
