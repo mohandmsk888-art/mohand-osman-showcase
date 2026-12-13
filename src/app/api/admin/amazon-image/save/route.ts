@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const key = `products/${randomUUID()}.${extensions[contentType]}`;
     client = new S3Client({ region: process.env.AWS_REGION, endpoint, forcePathStyle: true, credentials: { accessKeyId, secretAccessKey } });
     await client.send(new PutObjectCommand({ Bucket: "showcase-images", Key: key, Body: bytes, ContentType: contentType, CacheControl: "public, max-age=31536000, immutable" }));
-    return NextResponse.json({ success: true, url: `${endpoint.replace(/\\/$/, "")}/showcase-images/${key}` });
+    return NextResponse.json({ success: true, url: `${endpoint.replace(/\/$/, "")}/showcase-images/${key}` });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "تعذر حفظ صورة المنتج." }, { status: 422 });
   } finally { client?.destroy(); }
