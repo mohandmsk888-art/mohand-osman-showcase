@@ -1,10 +1,13 @@
 import Link from "next/link";
 import type { ShowcaseProduct } from "@/lib/products";
-import { amazonProductUrl } from "@/lib/amazon";
 import { TshirtMockup } from "@/components/tshirt-mockup";
+function safeAmazonUrl(value:string|null):string|null {
+ if(!value)return null;
+ try {const url=new URL(value);if(url.protocol!=="https:")return null;const host=url.hostname.toLowerCase();const allowed=["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"];if(!allowed.some(domain=>host===domain||host.endsWith("."+domain)))return null;return url.toString();}catch{return null;}
+}
 export default function ProductCard({product,locale="ar"}:{product:ShowcaseProduct;locale?:"ar"|"en"}){
  const isShirt=product.product_type==="tshirt";const en=locale==="en";const title=en?(product.title_en || product.title):product.title;const description=en?(product.short_description_en || product.short_description):product.short_description;
- const amazonUrl=!isShirt?amazonProductUrl(product.amazon_url):null;
+ const amazonUrl=!isShirt?safeAmazonUrl(product.amazon_url):null;
  const amazonHref=amazonUrl?"/go/amazon?url="+encodeURIComponent(amazonUrl):null;
  return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
   {isShirt ? <Link href={`/tshirts/${product.slug}`} className="block">
