@@ -65,9 +65,10 @@ export async function changeAffiliateProductStatusAction(data: FormData) {
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
-  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish"; const target=formText(data,"return_to")==="affiliate-books"?"/admin?tab=affiliate-books":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateUpdated=1");
   redirect("/admin/affiliate?updated=1");
 }
 export async function deleteAffiliateProductAction(data: FormData) {
@@ -76,5 +77,6 @@ export async function deleteAffiliateProductAction(data: FormData) {
   try { await deleteAffiliateProduct(id); } catch { const target=formText(data,"return_to")==="affiliate-books"?"/admin?tab=affiliate-books":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateDeleted=1");
+  if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateDeleted=1");
   redirect("/admin/affiliate?deleted=1");
 }
