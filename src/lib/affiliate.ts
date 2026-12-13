@@ -124,11 +124,12 @@ export async function updateAffiliateProduct(input: {
 }
 export async function setAffiliateProductStatus(id: string, status: "draft" | "published") {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
-  const result = await db.query(`SELECT section,affiliate_url FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
-  const product = result.rows[0] as { section: AffiliateSection; affiliate_url: string | null } | undefined;
+  const result = await db.query(`SELECT section,affiliate_url,title,title_en,image_url,slug FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
+  const product = result.rows[0] as { section: AffiliateSection; affiliate_url: string | null; title: string; title_en: string | null; image_url: string | null; slug: string } | undefined;
   if (!product) throw new Error("Affiliate product not found");
   if (status === "published") {
     if (!verifiedAffiliateUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
+    if (!product.image_url || (!product.title_en?.trim() && (!product.title?.trim() || product.title.startsWith("__pending__")))) throw new Error("Complete the product title and image before publishing");
     if (product.section === "products" && !affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
   }
   await db.query("UPDATE public.affiliate_products SET status=$1,updated_at=now() WHERE id=$2", [status,id]);
