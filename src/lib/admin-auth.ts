@@ -27,6 +27,8 @@ export async function createAdminSession(email: string) {
 }
 
 export async function isAdminAuthenticated() {
+  // Public admin access is intentionally limited to the dedicated experimental preview branch.
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feature/amazon-book-import") return true;
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return false;

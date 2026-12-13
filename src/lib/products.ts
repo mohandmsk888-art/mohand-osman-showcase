@@ -14,7 +14,7 @@ export type ProductSeoMetadata = {
 export type ShowcaseProduct = {
   slug: string; title: string; title_en: string | null; short_description: string; short_description_en: string | null; product_type: "tshirt"|"book";
   image_urls: string[]; tshirt_colors: TshirtColorId[]; tshirt_audience: TshirtAudience; amazon_url: string|null; category: string; featured: boolean;
-  brand_slug: string; brand_name: string; seo_title: string|null; seo_description: string|null; keywords: string[]; seo_metadata: ProductSeoMetadata | null;
+  brand_slug: string; brand_name: string; author: string | null; seo_title: string|null; seo_description: string|null; keywords: string[]; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
 function getPool() {
@@ -57,6 +57,7 @@ function mapProduct(row: Record<string, unknown>): ShowcaseProduct {
     seo_metadata: row.seo_metadata && typeof row.seo_metadata === "object" ? row.seo_metadata as ProductSeoMetadata : null,
     tshirt_colors: normalizeTshirtColors((row.tshirt_details as { colors?: unknown } | null)?.colors),
     tshirt_audience: normalizeTshirtAudience((row.tshirt_details as { audience?: unknown } | null)?.audience),
+    author: typeof (row.tshirt_details as { author?: unknown } | null)?.author === "string" ? (row.tshirt_details as { author: string }).author : null,
   } as ShowcaseProduct;
 }
 export async function listPublishedProducts(brandSlug?: "teeloom"|"mohand-osman", featuredOnly=false): Promise<ShowcaseProduct[]> {
@@ -89,13 +90,13 @@ export async function saveProductSeo(slug:string, seo:ProductSeoMetadata, onlyPu
  if(!result.rowCount)throw new Error("Product not found or is no longer published");
 }
 
-export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience}) {
+export async function createDraftProduct(input:{title:string;titleEn:string;slug:string;brand:"teeloom"|"mohand-osman";productType:"tshirt"|"book";description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience;category?:string;author?:string}) {
  const db=getPool();
  if(!db) throw new Error("DATABASE_URL is not configured");
  await db.query(
-  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,tshirt_details,status)
-   SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,'draft' FROM brands WHERE slug=$10`,
-  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,JSON.stringify(input.productType==="tshirt"?{colors:input.shirtColors,audience:input.shirtAudience}:{}),input.brand]
+  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,tshirt_details,category,status)
+   SELECT $1,id,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,$10,'draft' FROM brands WHERE slug=$11`,
+  [input.slug,input.productType,input.title,input.titleEn || null,input.description,input.descriptionEn || null,JSON.stringify(input.images),input.amazonUrl,JSON.stringify(input.productType==="tshirt"?{colors:input.shirtColors,audience:input.shirtAudience}:{author:input.author || ""}),input.category || "",input.brand]
  );
 }
 

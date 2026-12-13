@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:book-import": "tsc --module commonjs --target ES2020 --esModuleInterop --skipLibCheck --types node --outDir .test-build src/lib/book-import-normalize.ts tests/book-import-normalize.test.ts && node --test .test-build/tests/book-import-normalize.test.js && rm -rf .test-build"
   },
   "dependencies": {
     "next": "^15.5.0",
