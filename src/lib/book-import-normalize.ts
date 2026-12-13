@@ -31,3 +31,28 @@ export function usableBookTitle(value: unknown): string {
   if (colon > 1 && marketingSuffix.test(title.slice(colon + 1).trim())) title = title.slice(0, colon).trim();
   return title;
 }
+
+export type BookClassification = "book" | "not_book" | "unverified";
+
+export function classifyBookEvidence(input: {
+  path: string;
+  title: string;
+  author: string;
+  category: string;
+  hasIsbn: boolean;
+  hasBookSchema: boolean;
+  hasBookFormat: boolean;
+}): BookClassification {
+  const pathLabel = input.path.replace(/[-_]+/g, " ");
+  const title = input.title.toLowerCase();
+  const category = input.category.toLowerCase();
+  const explicitBookTerms = /\\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\\b/i.test(pathLabel + " " + title);
+  const explicitNonBookTerms = /\\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\\b/i.test(pathLabel + " " + title);
+  const nonBookCategory = /musical instruments|electronics|computers|cell phones|clothing|shoes|home improvement|sports & outdoors|toys & games|automotive|office products/i.test(category);
+  const bookCategory = /books|literature|fiction|nonfiction|non-fiction|textbooks|children.?s books/i.test(category);
+
+  if (nonBookCategory || (explicitNonBookTerms && !explicitBookTerms)) return "not_book";
+  if (bookCategory || input.hasIsbn || input.hasBookSchema || explicitBookTerms) return "book";
+  if (input.hasBookFormat && Boolean(input.title.trim()) && Boolean(input.author.trim())) return "book";
+  return "unverified";
+}
