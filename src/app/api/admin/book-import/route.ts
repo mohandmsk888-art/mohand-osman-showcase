@@ -8,15 +8,15 @@ export const maxDuration = 30;
 function imageFromHtml(html: string): string {
   const tags = [...html.matchAll(/<meta\\b[^>]*>/gi)].map(match => match[0]);
   for (const tag of tags) {
-    const key = tag.match(/(?:property|name)\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const key = tag.match(/(?:property|name)\\s*=\\s*["]([^"]+)["]/i)?.[1]?.toLowerCase();
     if (key !== "og:image" && key !== "twitter:image") continue;
-    const value = tag.match(/content\\s*=\\s*["']([^"']+)["']/i)?.[1];
-    if (value && /^https:\\/\\//i.test(value)) return value.replace(/&amp;/g, "&");
+    const value = tag.match(/content\\s*=\\s*["]([^"]+)["]/i)?.[1];
+    if (value?.startsWith("https://")) return value.replace(/&amp;/g, "&");
   }
-  const hires = html.match(/data-old-hires=["'](https:\\/\\/[^"']+)["']/i)?.[1];
-  if (hires) return hires.replace(/&amp;/g, "&");
-  const dynamic = html.match(/["']hiRes["']\\s*:\\s*["'](https:\\/\\/[^"']+)["']/i)?.[1];
-  return dynamic ? dynamic.replace(/&amp;/g, "&") : "";
+  const hires = html.match(/data-old-hires=["]([^"]+)["]/i)?.[1];
+  if (hires?.startsWith("https://")) return hires.replace(/&amp;/g, "&");
+  const dynamic = html.match(/["]hiRes["]\\s*:\\s*["]([^"]+)["]/i)?.[1];
+  return dynamic?.startsWith("https://") ? dynamic.replace(/&amp;/g, "&") : "";
 }
 
 async function isVerifiedImage(imageUrl: string): Promise<boolean> {
