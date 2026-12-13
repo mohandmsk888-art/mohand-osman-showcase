@@ -6,8 +6,9 @@ export function AffiliateProductCard({product,locale="ar"}:{product:AffiliatePro
   const title=en?(product.title_en||product.title):product.title;
   const description=en?(product.description_en||product.description):product.description;
   const isBook=product.section==="books";
+  const outboundHref=`/go/amazon?url=${encodeURIComponent(href)}`;
   return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
-    <a href={href} target="_blank" rel="nofollow sponsored noopener" className="block">
+    <a href={outboundHref} target="_blank" rel="nofollow sponsored noopener" className="block">
       <div className={isBook?"flex aspect-[2/3] items-center justify-center bg-[#eee2ce] text-[#1c3451]":"flex aspect-square items-center justify-center bg-[#f3f2ef] text-[#1c3451]"}>
         {product.image_url?<img src={product.image_url} alt={title} className="h-full w-full object-cover"/>:<span className="px-4 text-center text-3xl font-black">{isBook?"BOOK":"AMAZON"}</span>}
       </div>
