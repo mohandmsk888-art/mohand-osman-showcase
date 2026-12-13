@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
-import { createAffiliateProduct, verifiedAffiliateUrl } from "@/lib/affiliate";
+import { createAffiliateProduct, parseAmazonProductUrl, verifiedAffiliateUrl } from "@/lib/affiliate";
 import { generateLocalProductSeo } from "@/lib/seo-generator";
 
 export const runtime = "nodejs";
@@ -30,11 +30,14 @@ export async function POST(request: Request) {
     const descriptionAr = textValue(data.descriptionAr, 5000);
     const slug = textValue(data.slug, 90).toLowerCase();
     const amazonUrl = verifiedAmazonUrl(textValue(data.sourceAmazonUrl ?? data.amazonUrl, 2000));
+    const sourceIdentity = amazonUrl ? parseAmazonProductUrl(amazonUrl) : null;
+    const expectedAsin = textValue(data.asin, 10).toUpperCase();
     const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
     if (!title) return NextResponse.json({ error: "أدخل عنوان الكتاب بالإنجليزية." }, { status: 400 });
     if (!slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)) return NextResponse.json({ error: "معرّف الرابط غير صالح. استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات فقط." }, { status: 400 });
-    if (!amazonUrl) return NextResponse.json({ error: "رابط أمازون الأصلي غير صالح أو مفقود. أعد استخراج الكتاب من رابط أمازون مباشر." }, { status: 400 });
+    if (!amazonUrl || !sourceIdentity?.asin) return NextResponse.json({ error: "رابط أمازون الأصلي غير صالح أو مفقود. أعد استخراج الكتاب من رابط مباشر." }, { status: 400 });
+    if (!expectedAsin || sourceIdentity.asin !== expectedAsin) return NextResponse.json({ error: "تغير رابط أمازون بعد التحليل أو لا يطابق الكتاب المستورد. أعد تحليل الرابط قبل الحفظ." }, { status: 409 });
     if (data.affiliateUrl && !affiliateUrl) return NextResponse.json({ error: "رابط العمولة غير صالح. صححه أو اترك الخانة فارغة لحفظ المسودة." }, { status: 400 });
     const seoMetadata = validSeo(data.seo) ? data.seo : generateLocalProductSeo({
       slug,
@@ -69,6 +72,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: true, seoModel: seoMetadata.model });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+    const message = error instanceof Error ? error.message : "";
+    if (message === "ASIN_ALREADY_EXISTS") return NextResponse.json({ error: "هذا الكتاب موجود بالفعل في قائمة كتب العمولة. افتح المنتج الموجود بدل إنشاء نسخة مكررة." }, { status: 409 });
     return NextResponse.json({ error: code === "23505" ? "معرّف الرابط مستخدم بالفعل. غيّره ثم حاول." : "تعذر حفظ الكتاب كمسودة. راجع البيانات وحاول مرة أخرى." }, { status: 500 });
   }
 }

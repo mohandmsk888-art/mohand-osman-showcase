@@ -34,6 +34,9 @@ function fromJsonLd(html: string): Partial<Facts> {
         for (const value of nodes) {
           if (!value || typeof value !== "object") continue;
           const node = value as Record<string, unknown>;
+          const rawTypes = Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]];
+          const types = rawTypes.filter((item): item is string => typeof item === "string");
+          if (!types.some(type => /(?:^|\/)Book$/i.test(type))) continue;
           const authors: unknown[] = Array.isArray(node.author) ? node.author : [node.author];
           const author = authors.map((item) => {
             if (typeof item === "string") return item;
@@ -93,12 +96,24 @@ async function verifiedImageUrl(value: string): Promise<string> {
   } catch { /* Do not save an image URL that could not be verified. */ }
   return "";
 }
+function isValidIsbn(value: string): boolean {
+  if (/^\d{13}$/.test(value)) {
+    const sum = [...value.slice(0, 12)].reduce((total, digit, index) => total + Number(digit) * (index % 2 === 0 ? 1 : 3), 0);
+    return (10 - (sum % 10)) % 10 === Number(value[12]);
+  }
+  if (/^\d{9}[0-9X]$/.test(value)) {
+    const sum = [...value].reduce((total, digit, index) => total + (digit.toUpperCase() === "X" ? 10 : Number(digit)) * (10 - index), 0);
+    return sum % 11 === 0;
+  }
+  return false;
+}
+
 function extractIsbn(html: string): string {
   const candidates = [
     ...html.matchAll(/(?:ISBN(?:-1[03])?|isbn)\s*(?:[:：]|&nbsp;|\s)*([0-9X-]{10,20})/gi),
     ...html.matchAll(/\b(97[89][0-9-]{10,17})\b/g),
   ].map(match => (match[1] || "").replace(/-/g, "").toUpperCase());
-  return candidates.find(value => /^[0-9]{13}$/.test(value) || /^[0-9]{9}[0-9X]$/.test(value)) || "";
+  return candidates.find(isValidIsbn) || "";
 }
 
 function isbn13From10(isbn: string): string {
@@ -233,7 +248,7 @@ export async function POST(request: Request) {
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
     const pageIsbn = extractIsbn(html);
-    const catalogueFacts = await fallbackBookData(pageIsbn || asin);
+    const catalogueFacts = pageIsbn ? await fallbackBookData(pageIsbn) : {};
     const facts: Facts = {
       // Prefer a bibliographic catalogue's actual title field over Amazon's SEO heading,
       // which often concatenates the title, subtitle, and keyword-rich parenthetical text.
@@ -273,7 +288,7 @@ export async function POST(request: Request) {
     let aiAvailable = false;
     if (accountId && token && (facts.title || facts.description || facts.author)) {
       try {
-        const prompt = `You are an expert bilingual English-Arabic book listing editor. Preserve the verified English main title exactly as supplied; do not append the subtitle or marketing keywords. Translate the title naturally into Modern Standard Arabic for the Arabic title field. Use the supplied author, category, and source description. Never invent an author, plot event, feature, page count, dimension, format, or audience. Rewrite the source description in original, clear English without copying its wording, then translate that rewritten description into fluent Modern Standard Arabic. If the source description is empty, write concise high-level descriptions only when you can confidently identify this well-known work; do not invent specifics. If uncertain, return empty descriptions. Aim for 90-140 words per language when facts permit. Return one valid JSON object only, with double-quoted keys and string values, no markdown or prose: {"title_ar":"","author":"","category":"","description_en":"","description_ar":""}.\nVerified English main title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
+        const prompt = `You are an expert bilingual English-Arabic book listing editor. Preserve the verified English main title exactly as supplied; do not append the subtitle or marketing keywords. Translate the title naturally into Modern Standard Arabic for the Arabic title field. Use the supplied author, category, and source description. Never invent an author, plot event, feature, page count, dimension, format, or audience. Rewrite the source description in original, clear English without copying its wording, then translate that rewritten description into fluent Modern Standard Arabic. If the source description is empty, write concise high-level descriptions only when you can confidently identify this well-known work; do not invent specifics. If uncertain, return empty descriptions. Aim for 90-140 words per language when facts permit. Return one valid JSON object only, with double-quoted keys and string values, no markdown or prose: {"title_ar":"","description_en":"","description_ar":""}.\nVerified English main title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
         const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct-fast`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1800, response_format: { type: "json_object" } }), cache: "no-store", signal: AbortSignal.timeout(25000) });
         const rawBody = await response.text();
         let payload: { success?: boolean; result?: { response?: string }; errors?: Array<{ code?: number; message?: string }>; message?: string };
@@ -304,8 +319,8 @@ export async function POST(request: Request) {
     // The title is bibliographic source data, not AI-generated copy. Keep it unchanged
     // so the model cannot append subtitles, sales keywords, or invented wording.
     const title = clean(facts.title, 180);
-    const author = clean(generated.author, 180) || facts.author;
-    const category = clean(generated.category, 100) || clean(facts.category, 100);
+    const author = facts.author;
+    const category = clean(facts.category, 100);
     const titleAr = clean(generated.title_ar, 180);
     const aiDescriptionEn = clean(generated.description_en, 5000);
     const descriptionEn = aiDescriptionEn || facts.description;
@@ -332,7 +347,7 @@ export async function POST(request: Request) {
       author,
     });
     return NextResponse.json({
-      asin: asin.toUpperCase(), marketplace: parsedUrl.hostname, sourceAmazonUrl: amazonUrl,
+      asin: asin.toUpperCase(), isbn: pageIsbn, marketplace: parsedUrl.hostname, sourceAmazonUrl: amazonUrl,
       productType: "book", classificationReason: "", title, titleAr, author, category,
       description: descriptionEn, descriptionAr, image: await verifiedImageUrl(facts.image),
       seo, aiAvailable, fetchNote,

@@ -6,7 +6,7 @@ import { ImageUploadField } from "@/components/image-upload-field";
 import type { ProductSeoMetadata } from "@/lib/products";
 
 type ImportResult = {
-  asin: string; marketplace: string; sourceAmazonUrl: string; title: string; author: string; category: string;
+  asin: string; isbn?: string; marketplace: string; sourceAmazonUrl: string; title: string; author: string; category: string;
   description: string; titleAr?: string; descriptionAr?: string; image: string; seo?: ProductSeoMetadata; aiAvailable: boolean; fetchNote: string; productType: "book" | "not_book" | "unverified"; classificationReason?: string;
   fieldsFound: { title: boolean; author: boolean; description: boolean; image: boolean };
 };
@@ -85,7 +85,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
     try {
       const form = new FormData(event.currentTarget);
       const images = String(form.get("image_urls") || "").split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-      const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, titleAr, author, category, description, descriptionAr, slug, sourceAmazonUrl: amazonUrl, affiliateUrl, images, seo }) });
+      const response = await fetch("/api/admin/book-import/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, titleAr, author, category, description, descriptionAr, slug, asin: result?.asin, sourceAmazonUrl: amazonUrl, affiliateUrl, images, seo }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "تعذر حفظ المسودة.");
       setSuccess(en
@@ -119,7 +119,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
 
     {result && result.productType === "book" ? <form noValidate onSubmit={save} className="grid gap-5 rounded-2xl border border-[var(--line)] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="kicker">REVIEW BEFORE SAVING</p><h2 className="mt-2 text-xl font-black">{en ? "Review imported book details" : "مراجعة بيانات الكتاب المستخرجة"}</h2></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">{en ? "Draft only" : "مسودة فقط"}</span></div>
-      <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
+      <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · ISBN: {result.isbn || (en ? "not found" : "غير متوفر")} · {result.marketplace}</p>
       {!result.aiAvailable ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? "Cloudflare AI was not available or Amazon returned limited data. You can still save this draft; complete any missing details when ready." : "الذكاء الاصطناعي غير متاح حاليًا أو أن أمازون أعادت بيانات محدودة. يمكنك حفظ المسودة الآن واستكمال أي بيانات ناقصة لاحقًا."}</p> : <p className="text-sm text-green-700">{en ? "AI content generated. Please review all fields." : "تم إنشاء المحتوى بالذكاء الاصطناعي. يرجى مراجعة جميع الحقول."}</p>}
       <button type="button" onClick={retryGeneration} disabled={generating || saving} className="w-fit rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-bold disabled:opacity-50">{generating ? (en ? "Retrying AI…" : "جارٍ إعادة المحاولة…") : (en ? "Retry AI content and SEO" : "إعادة محاولة إنشاء المحتوى وSEO")}</button>
       {!result.fieldsFound.title ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{en ? "Amazon did not provide a verifiable book title. The title field was intentionally left blank instead of using a generic Amazon page heading. Enter the exact book title manually before saving." : "لم توفر أمازون عنوانًا موثوقًا للكتاب. تركنا خانة العنوان فارغة بدلًا من استخدام عنوان عام لصفحة أمازون. أدخل عنوان الكتاب الصحيح يدويًا قبل الحفظ."}</p> : null}

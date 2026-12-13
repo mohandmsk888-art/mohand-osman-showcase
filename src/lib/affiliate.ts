@@ -63,6 +63,13 @@ export async function createAffiliateProduct(input: {
   const source = parseAmazonProductUrl(input.amazonUrl);
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
+  if (input.section === "books" && source.asin) {
+    const existing = await db.query(
+      "SELECT id FROM public.affiliate_products WHERE section=$1 AND marketplace=$2 AND asin=$3 LIMIT 1",
+      [input.section, source.marketplace, source.asin]
+    );
+    if (existing.rowCount) throw new Error("ASIN_ALREADY_EXISTS");
+  }
   await db.query(
     `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
