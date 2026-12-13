@@ -46,8 +46,8 @@ export function classifyBookEvidence(input: {
   const pathLabel = input.path.replace(/[-_]+/g, " ");
   const title = input.title.toLowerCase();
   const category = input.category.toLowerCase();
-  const explicitBookTerms = /\\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\\b/i.test(pathLabel + " " + title);
-  const explicitNonBookTerms = /\\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\\b/i.test(pathLabel + " " + title);
+  const explicitBookTerms = /\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\b/i.test(pathLabel + " " + title);
+  const explicitNonBookTerms = /\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\b/i.test(pathLabel + " " + title);
   const nonBookCategory = /musical instruments|electronics|computers|cell phones|clothing|shoes|home improvement|sports & outdoors|toys & games|automotive|office products/i.test(category);
   const bookCategory = /books|literature|fiction|nonfiction|non-fiction|textbooks|children.?s books/i.test(category);
 
