@@ -68,6 +68,8 @@ export async function changeProductStatusAction(formData: FormData) {
 export async function updateProductAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = String(formData.get("slug") || "").trim().toLowerCase();
+  const tabValue = String(formData.get("tab") || "my-books");
+  const returnTab = ["my-books","tee-designs"].includes(tabValue) ? tabValue : "my-books";
   const titleInput = String(formData.get("title") || "").trim();
   const titleEn = String(formData.get("title_en") || "").trim();
   const title = titleInput || titleEn;
@@ -79,14 +81,14 @@ export async function updateProductAction(formData: FormData) {
   const shirtColors = normalizeTshirtColors(formData.getAll("shirt_colors"));
   const shirtAudience = normalizeTshirtAudience(formData.get("shirt_audience"));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (!titleInput && !titleEn) || title.length > 180 || titleEn.length > 180 || description.length > 5000 || descriptionEn.length > 5000 || (amazonUrlRaw && !amazonUrl) || images.some(x => !/^https:\/\//i.test(x))) {
-    redirect("/admin?error=validation");
+    redirect("/admin?tab="+returnTab+"&error=validation");
   }
   try {
     await updateProductDetails({ slug, title, titleEn, description, descriptionEn, amazonUrl, images, shirtColors, shirtAudience });
   } catch (error) {
     const dbError = error as { code?: string; message?: string };
     console.error("Admin product update failed", { slug, code: dbError?.code, message: dbError?.message });
-    redirect("/admin?error=update");
+    redirect("/admin?tab="+returnTab+"&error=update");
   }
   let seoWarning = false;
   try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
@@ -95,7 +97,7 @@ export async function updateProductAction(formData: FormData) {
   revalidatePath("/books");
   revalidatePath(`/tshirts/${slug}`);
   revalidatePath(`/books/${slug}`);
-  redirect(seoWarning ? "/admin?updated=1&seoWarning=1" : "/admin?updated=1&seoAuto=1");
+  redirect(seoWarning ? "/admin?tab="+returnTab+"&updated=1&seoWarning=1" : "/admin?tab="+returnTab+"&updated=1&seoAuto=1");
 }
 
 export async function createProductAction(formData: FormData) {
