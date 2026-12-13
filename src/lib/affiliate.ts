@@ -76,6 +76,38 @@ export async function createAffiliateProduct(input: {
     [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,affiliate ? null : source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
+
+export async function createAffiliateImageDraft(input: { section: AffiliateSection; affiliateUrl: string; resolvedAmazonUrl: string; imageUrl: string }) {
+  const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
+  const affiliateUrl = input.affiliateUrl;
+  if (!verifiedAffiliateUrl(affiliateUrl)) throw new Error("Invalid affiliate URL");
+  const source = parseAmazonProductUrl(input.resolvedAmazonUrl);
+  if (!source?.asin) throw new Error("Could not resolve Amazon product ASIN");
+  if (!/^https:\\/\\//i.test(input.imageUrl)) throw new Error("Invalid product image");
+  if (input.section === "books") {
+    const existing = await db.query(
+      "SELECT id FROM public.affiliate_products WHERE section=$1 AND marketplace=$2 AND asin=$3 LIMIT 1",
+      [input.section, source.marketplace, source.asin]
+    );
+    if (existing.rowCount) throw new Error("ASIN_ALREADY_EXISTS");
+  }
+  const slug = `amazon-${input.section}-${source.asin.toLowerCase()}-${Date.now().toString(36)}`;
+  // The schema requires title and slug. A private sentinel is stored as the title;
+  // admin presentation/edit forms must render it as an empty field until completed.
+  const pendingTitle = `__pending__${source.asin}`;
+  await db.query(
+    `INSERT INTO public.affiliate_products
+      (slug,section,marketplace,asin,title,title_en,description,description_en,image_url,amazon_url,affiliate_url,category,subcategory,status,author,seo_metadata)
+     VALUES ($1,$2,$3,$4,$5,NULL,'','','',$6,$7,'','', 'draft','',NULL)`,
+    [slug,input.section,source.marketplace,source.asin,pendingTitle,null,affiliateUrl]
+  ).catch(async error => {
+    // Keep the affiliate URL exactly as entered; do not serialize or normalize it.
+    throw error;
+  });
+  await db.query("UPDATE public.affiliate_products SET image_url=$1, amazon_url=NULL WHERE slug=$2", [input.imageUrl,slug]);
+  return { slug, asin: source.asin, section: input.section };
+}
+
 export async function updateAffiliateProduct(input: {
   id: string; slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
   descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
