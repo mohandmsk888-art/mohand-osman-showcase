@@ -5,6 +5,13 @@ import { parseAmazonProductUrl, verifiedAffiliateUrl, createAffiliateImageDraft 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+async function isVerifiedImage(imageUrl: string): Promise<boolean> {
+  const head = await fetch(imageUrl, { method: "HEAD", redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
+  if (head?.ok && (head.headers.get("content-type") || "").toLowerCase().startsWith("image/")) return true;
+  const get = await fetch(imageUrl, { headers: { Range: "bytes=0-0" }, redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
+  return Boolean(get?.ok && (get.headers.get("content-type") || "").toLowerCase().startsWith("image/"));
+}
+
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
@@ -24,8 +31,7 @@ export async function POST(request: Request) {
     });
     const source = parseAmazonProductUrl(response.url);
     if (!response.ok || !source?.asin) return NextResponse.json({ error: "تعذر التحقق من وجهة رابط العمولة." }, { status: 422 });
-    const imageCheck = await fetch(imageUrl, { method: "HEAD", redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
-    if (!imageCheck?.ok || !(imageCheck.headers.get("content-type") || "").toLowerCase().startsWith("image/")) {
+    if (!(await isVerifiedImage(imageUrl))) {
       return NextResponse.json({ error: "تعذر التحقق من صورة المنتج. أعد جلب الصورة." }, { status: 422 });
     }
     const result = await createAffiliateImageDraft({ section, affiliateUrl, resolvedAmazonUrl: response.url, imageUrl });
