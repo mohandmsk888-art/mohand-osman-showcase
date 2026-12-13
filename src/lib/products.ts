@@ -100,22 +100,6 @@ export async function createDraftProduct(input:{title:string;titleEn:string;slug
  );
 }
 
-export async function createKdpImageDraft(input:{asin:string;amazonUrl:string;imageUrl:string}) {
- const db=getPool();
- if(!db)throw new Error("DATABASE_URL is not configured");
- const asin=input.asin.toUpperCase();
- if(!/^[A-Z0-9]{10}$/.test(asin) || !verifiedAmazonUrl(input.amazonUrl) || !input.imageUrl.startsWith("https://")) throw new Error("Invalid KDP import data");
- const slug="kdp-"+asin.toLowerCase();
- const existing=await db.query("SELECT p.slug FROM products p JOIN brands b ON b.id=p.brand_id WHERE b.slug='mohand-osman' AND p.product_type='book' AND (p.slug=$1 OR p.amazon_url ~* $2) LIMIT 1",[slug,asin]);
- if(existing.rowCount)throw new Error("KDP_BOOK_ALREADY_EXISTS");
- await db.query(
-  `INSERT INTO products (slug,brand_id,product_type,title,title_en,short_description,short_description_en,image_urls,amazon_url,tshirt_details,category,status)
-   SELECT $1,id,'book',$2,NULL,'','',$3::jsonb,$4,'{"author":""}'::jsonb,'Books','draft' FROM brands WHERE slug='mohand-osman'`,
-  [slug,"KDP draft "+asin,JSON.stringify([input.imageUrl]),input.amazonUrl]
- );
- return {slug,asin};
-}
-
 export async function updateProductDetails(input:{slug:string;title:string;titleEn:string;description:string;descriptionEn:string;amazonUrl:string|null;images:string[];shirtColors:TshirtColorId[];shirtAudience:TshirtAudience}) {
  const db=getPool();if(!db)throw new Error("DATABASE_URL is not configured");
  const current=await db.query("SELECT status,product_type FROM products WHERE slug=$1 LIMIT 1",[input.slug]);
