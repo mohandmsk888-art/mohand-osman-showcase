@@ -112,6 +112,27 @@ async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
   if (!/^[0-9]{9}[0-9X]$/i.test(isbn) && !/^[0-9]{13}$/.test(isbn)) return {};
   const headers = { "User-Agent": "MohandOsmanBookImporter/1.1", "Accept": "application/json" };
   const isbnCandidates = Array.from(new Set([isbn, isbn.length === 10 ? isbn13From10(isbn) : isbn].filter(Boolean)));
+
+  // First ask Open Library's exact-ISBN edition endpoint. Its title field is the
+  // bibliographic main title (not Amazon's SEO heading or appended subtitle).
+  for (const candidate of isbnCandidates) {
+    try {
+      const endpoint = "https://openlibrary.org/api/books?bibkeys=" + encodeURIComponent("ISBN:" + candidate) + "&format=json&jscmd=data";
+      const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) continue;
+      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string; small?: string } }>;
+      const edition = payload["ISBN:" + candidate];
+      if (edition?.title) {
+        return {
+          title: clean(edition.title, 250),
+          author: clean((edition.authors || []).map(person => person.name || "").filter(Boolean).join(", "), 180),
+          category: clean((edition.subjects || []).slice(0, 5).map(subject => subject.name || "").filter(Boolean).join(", "), 180),
+          image: clean(edition.cover?.large || edition.cover?.medium || edition.cover?.small || "", 1000),
+        };
+      }
+    } catch { /* Continue with Google Books and Open Library search. */ }
+  }
+
   for (const candidate of isbnCandidates) {
     try {
       const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent("isbn:" + candidate), {
@@ -217,7 +238,7 @@ export async function POST(request: Request) {
       // Prefer a bibliographic catalogue's actual title field over Amazon's SEO heading,
       // which often concatenates the title, subtitle, and keyword-rich parenthetical text.
       title: usableBookTitle(catalogueFacts.title) || usableBookTitle(amazonFacts.title) || "",
-      author: amazonFacts.author || catalogueFacts.author || "",
+      author: catalogueFacts.author || amazonFacts.author || "",
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
       image: amazonFacts.image || catalogueFacts.image || `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`,
