@@ -30,6 +30,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
   const [seo, setSeo] = useState<ProductSeoMetadata | null>(null);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -50,6 +51,29 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       setSlug(slugify(imported.title || imported.asin)); setSeo(imported.seo || null);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحليل الرابط."); }
     finally { setBusy(false); }
+  }
+
+  async function retryGeneration() {
+    if (!title.trim()) { setError(en ? "Enter the English book title first." : "أدخل عنوان الكتاب بالإنجليزية أولًا."); return; }
+    setGenerating(true); setError("");
+    try {
+      const response = await fetch("/api/admin/book-import/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, titleAr, author, category, description, descriptionAr, slug }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "تعذرت إعادة محاولة إنشاء المحتوى.");
+      if (data.titleAr) setTitleAr(data.titleAr);
+      if (data.descriptionEn) setDescription(data.descriptionEn);
+      if (data.descriptionAr) setDescriptionAr(data.descriptionAr);
+      if (data.seo) setSeo(data.seo as ProductSeoMetadata);
+      setResult(current => current ? { ...current, aiAvailable: Boolean(data.aiAvailable), fetchNote: data.fetchNote || "" } : current);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذرت إعادة محاولة إنشاء المحتوى.");
+    } finally {
+      setGenerating(false);
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -97,6 +121,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="kicker">REVIEW BEFORE SAVING</p><h2 className="mt-2 text-xl font-black">{en ? "Review imported book details" : "مراجعة بيانات الكتاب المستخرجة"}</h2></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900">{en ? "Draft only" : "مسودة فقط"}</span></div>
       <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {result.asin} · {result.marketplace}</p>
       {!result.aiAvailable ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{en ? "Cloudflare AI was not available or Amazon returned limited data. Review and complete every field manually before saving." : "الذكاء الاصطناعي غير متاح حاليًا أو أن أمازون أعادت بيانات محدودة. راجع الحقول وأكمل الناقص يدويًا قبل الحفظ."}</p> : <p className="text-sm text-green-700">{en ? "AI content generated. Please review all fields." : "تم إنشاء المحتوى بالذكاء الاصطناعي. يرجى مراجعة جميع الحقول."}</p>}
+      <button type="button" onClick={retryGeneration} disabled={generating || saving} className="w-fit rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-bold disabled:opacity-50">{generating ? (en ? "Retrying AI…" : "جارٍ إعادة المحاولة…") : (en ? "Retry AI content and SEO" : "إعادة محاولة إنشاء المحتوى وSEO")}</button>
       {!result.fieldsFound.title ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{en ? "Amazon did not provide a verifiable book title. The title field was intentionally left blank instead of using a generic Amazon page heading. Enter the exact book title manually before saving." : "لم توفر أمازون عنوانًا موثوقًا للكتاب. تركنا خانة العنوان فارغة بدلًا من استخدام عنوان عام لصفحة أمازون. أدخل عنوان الكتاب الصحيح يدويًا قبل الحفظ."}</p> : null}
       {result.fetchNote ? <p className="text-xs text-[var(--muted)]">{result.fetchNote}</p> : null}
       {result.image ? <div className="grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-[220px_1fr] sm:items-center"><div className="mx-auto aspect-[2/3] w-full max-w-[220px] overflow-hidden rounded-lg bg-[var(--surface)]"><img src={result.image} alt={en ? "Detected book cover" : "غلاف الكتاب المستخرج"} onError={event => { event.currentTarget.style.display = "none"; }} className="h-full w-full object-cover object-center" /></div><p className="text-sm leading-7 text-[var(--muted)]">{en ? "A cover was found in a public book catalogue. It is selected automatically and will be saved with this draft. You can remove it below and upload your own KDP cover instead." : "تم العثور على الغلاف في فهرس كتب عام. تم اختياره تلقائيًا وسيُحفظ مع المسودة. يمكنك إزالته بالأسفل ورفع غلاف KDP الخاص بك بدلًا منه."}</p></div> : null}
@@ -115,7 +140,7 @@ export function AmazonBookImportForm({ locale }: { locale: "ar" | "en" }) {
         <details className="mt-4"><summary className="cursor-pointer text-sm font-bold">{en ? "View Arabic SEO" : "عرض SEO بالعربية"}</summary><div className="mt-3 grid gap-3"><p className="text-sm font-bold">{seo.ar.title}</p><p className="text-sm">{seo.ar.description}</p><p className="text-xs text-[var(--muted)]">{seo.ar.keywords.join("، ")}</p></div></details>
       </div> : <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{en ? "SEO could not be generated now. A basic bilingual SEO set will be created locally when you save the draft." : "تعذر تجهيز SEO الآن. سيتم إنشاء بيانات SEO أساسية بالعربية والإنجليزية محليًا عند حفظ المسودة."}</p>}
       <div><h3 className="font-black">{en ? "Book cover image" : "صورة غلاف الكتاب"}</h3><ImageUploadField key={result.asin} locale={locale} initialUrls={result.image ? [result.image] : []} multiple={false} name="image_urls" hint={en ? "The detected cover is preselected. Remove it to replace it with your own KDP cover, or upload a different cover." : "الغلاف المستخرج محدد تلقائيًا. أزله لاستبداله بغلاف KDP الخاص بك، أو ارفع غلافًا آخر."} /></div>
-      <button type="submit" disabled={saving} className="btn btn-dark w-full">{saving ? (en ? "Saving draft…" : "جارٍ حفظ المسودة…") : (en ? "Save as draft for review" : "حفظ كمسودة للمراجعة")}</button>
+      <button type="submit" disabled={saving || generating} className="btn btn-dark w-full">{saving ? (en ? "Saving draft…" : "جارٍ حفظ المسودة…") : (en ? "Save as draft for review" : "حفظ كمسودة للمراجعة")}</button>
       <p className="text-center text-xs text-[var(--muted)]">{en ? "Nothing is published automatically. You remain in control of publishing." : "لن يتم نشر أي شيء تلقائيًا. أنت وحدك تتحكم في النشر."}</p>
     </form> : null}
   </div>;
