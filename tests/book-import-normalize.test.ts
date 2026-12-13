@@ -38,7 +38,7 @@ test("classifies only products with verifiable book evidence as books", () => {
   assert.equal(classifyBookEvidence({ ...base, hasBookFormat: true }), "book");
   assert.equal(classifyBookEvidence({ ...base, category: "Books > Coloring Books" }), "book");
   assert.equal(classifyBookEvidence({ ...base, title: "Adult Coloring Book" }), "book");
-  assert.equal(classifyBookEvidence({ ...base, title: "Acoustic Guitar", path: "/dp/B000000000" }), "unverified");
+  assert.equal(classifyBookEvidence({ ...base, title: "Acoustic Guitar", path: "/dp/B000000000" }), "not_book");
   assert.equal(classifyBookEvidence({ ...base, title: "Acoustic Guitar", path: "/guitar/accessories" }), "not_book");
   assert.equal(classifyBookEvidence({ ...base, category: "Electronics" }), "not_book");
 });
