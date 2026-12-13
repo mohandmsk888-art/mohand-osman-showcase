@@ -9,16 +9,16 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 function extractImageFromHtml(html: string): string {
-  const tags = [...html.matchAll(/<meta\\b[^>]*>/gi)].map(match => match[0]);
+  const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(match => match[0]);
   for (const tag of tags) {
-    const key = tag.match(/(?:property|name)\\s*=\\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const key = tag.match(/(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
     if (key !== "og:image" && key !== "twitter:image") continue;
-    const value = tag.match(/content\\s*=\\s*["']([^"']+)["']/i)?.[1];
+    const value = tag.match(/content\s*=\s*["']([^"']+)["']/i)?.[1];
     if (value?.startsWith("https://")) return value.replace(/&amp;/g, "&");
   }
   const hires = html.match(/data-old-hires=["']([^"']+)["']/i)?.[1];
   if (hires?.startsWith("https://")) return hires.replace(/&amp;/g, "&");
-  const dynamic = html.match(/["']hiRes["']\\s*:\\s*["']([^"']+)["']/i)?.[1];
+  const dynamic = html.match(/["']hiRes["']\s*:\s*["']([^"']+)["']/i)?.[1];
   return dynamic?.startsWith("https://") ? dynamic.replace(/&amp;/g, "&") : "";
 }
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const key = `products/${randomUUID()}.${extension}`;
     client = new S3Client({ region: process.env.AWS_REGION, endpoint, forcePathStyle: true, credentials: { accessKeyId, secretAccessKey } });
     await client.send(new PutObjectCommand({ Bucket: "showcase-images", Key: key, Body: bytes, ContentType: contentType, CacheControl: "public, max-age=31536000, immutable" }));
-    const base = endpoint.replace(/\\/$/, "");
+    const base = endpoint.replace(/\/$/, "");
     const storedImageUrl = `${base}/showcase-images/${key}`;
     try {
       const result = await createKdpImageDraft({ asin: source.asin, amazonUrl: source.url, imageUrl: storedImageUrl });
