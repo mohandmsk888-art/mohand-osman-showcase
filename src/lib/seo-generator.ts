@@ -186,6 +186,20 @@ Return only JSON in this shape:
   }
 }
 
+export function generateLocalProductSeo(input: SeoInput): ProductSeoMetadata {
+  const safeInput: SeoInput = {
+    ...input,
+    title: cleanSourceString(input.title, 500),
+    title_en: cleanSourceString(input.title_en, 500) || null,
+    author: cleanSourceString(input.author || "", 180),
+    description: cleanSourceString(input.description, 5000),
+    description_en: cleanSourceString(input.description_en, 5000) || null,
+    category: cleanSourceString(input.category, 120),
+    keywords: [],
+  };
+  return localSeo(safeInput);
+}
+
 export async function generateProductSeo(input: SeoInput): Promise<ProductSeoMetadata> {
   const safeInput: SeoInput = {
     ...input,
