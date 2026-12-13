@@ -8,6 +8,7 @@ import { DeleteProductButton } from "@/components/delete-product-button";
 import { TshirtColorOptionsField } from "@/components/tshirt-color-options-field";
 import { ProductBrandSelector } from "@/components/product-brand-selector";
 import { getLocale } from "@/lib/locale";
+import { AdminPasswordForm } from "@/components/admin-password-form";
 import { getAdminStats, formatBytes } from "@/lib/admin-stats";
 import { listAffiliateProducts, type AffiliateProduct } from "@/lib/affiliate";
 import { updateAffiliateProductAction, changeAffiliateProductStatusAction, deleteAffiliateProductAction } from "./affiliate/actions";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function generateMetadata(){return {title:(await getLocale())==="en"?"Product Management":"إدارة المنتجات"};}
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string; affiliateUpdated?: string; affiliateDeleted?: string; tab?: string; status?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string; affiliateUpdated?: string; affiliateDeleted?: string; tab?: string; status?: string; passwordError?: string }> }) {
   const locale=await getLocale(); const en=locale==="en";
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const [products, params, stats, affiliateBooks, affiliateAmazonProducts] = await Promise.all([listAdminProducts(), searchParams, getAdminStats(), listAffiliateProducts("books", false), listAffiliateProducts("products", false)]);
@@ -58,6 +59,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div><p className="kicker">PRIVATE WORKSPACE</p><h1 className="title mt-3">{en?"Product management":"إدارة المنتجات"}</h1><p className="mt-2 text-sm text-[var(--muted)]">{en?"Add products as drafts, then review their details before publishing.":"أضف منتجات جديدة كمسودات، ثم راجع بياناتها قبل نشرها."}</p></div>
       <div className="flex flex-wrap items-center gap-2"><Link href="/admin/import-book" className="btn btn-dark">{en?"Import Amazon image/product":"استيراد صورة كتاب أو منتج من أمازون"}</Link><Link href="/admin/affiliate" className="btn btn-orange">{en?"Affiliate management":"إدارة التسويق بالعمولة"}</Link><form action={logoutAction}><button className="btn btn-outline" type="submit">{en?"Sign out":"تسجيل الخروج"}</button></form></div>
     </div>
+    <AdminPasswordForm locale={locale} error={params.passwordError} />
     {params.deleted ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Product deleted successfully.":"تم حذف المنتج بنجاح."}</p> : null}
     {params.affiliateUpdated ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Affiliate book details were saved.":"تم حفظ جميع تعديلات كتاب العمولة."}</p> : null}
     {params.affiliateDeleted ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Affiliate book deleted.":"تم حذف كتاب العمولة."}</p> : null}
