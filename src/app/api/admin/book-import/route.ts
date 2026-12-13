@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { verifiedAmazonUrl } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
-import { extractIsbn, usableBookTitle } from "@/lib/book-import-normalize";
+import { classifyBookEvidence, extractIsbn, usableBookTitle } from "@/lib/book-import-normalize";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type Facts = { title: string; author: string; description: string; category: string; image: string };
+type Facts = { title: string; author: string; description: string; category: string; image: string; bookSchema?: boolean };
 
 function decode(value: string) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16))).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
@@ -49,7 +49,7 @@ function fromJsonLd(html: string): Partial<Facts> {
             imageValue && typeof imageValue === "object" && "url" in imageValue ? String((imageValue as { url?: unknown }).url || "") : "";
           const description = typeof node.description === "string" ? node.description : "";
           const title = typeof node.name === "string" ? node.name : "";
-          if (title || author || description || image) return { title, author, description, image };
+          return { title, author, description, image, bookSchema: true };
         }
       }
     } catch { /* Ignore malformed page JSON-LD. */ }
@@ -61,21 +61,6 @@ function htmlText(html: string, pattern: RegExp) {
   return match?.[1] ? decode(match[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim() : "";
 }
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : ""; }
-function classifyAmazonProduct(url: URL, facts: Facts): "book" | "not_book" | "unverified" {
-  const pathLabel = decodeURIComponent(url.pathname).replace(/[-_]+/g, " ");
-  const explicitBookTerms = /\b(book|paperback|hardcover|kindle|ebook|e book|novel|workbook|journal|coloring|colouring|textbook|guide|memoir|biography)\b/i.test(pathLabel);
-  const explicitNonBookTerms = /\b(guitar|strings?|nanoweb|acoustic|electric|instrument|headphones?|laptop|keyboard|mouse|camera|smartphone|phone case|charger|speaker|watch|shoes?|sneakers?|shirt|clothing|toy|game controller)\b/i.test(pathLabel);
-  const title = facts.title.toLowerCase();
-  const category = facts.category.toLowerCase();
-  const nonBookCategory = /musical instruments|electronics|computers|cell phones|clothing|shoes|home improvement|sports & outdoors|toys & games|automotive|office products/i.test(category);
-  const bookCategory = /books|literature|fiction|nonfiction|non-fiction|textbooks|children.?s books/i.test(category);
-  if (nonBookCategory || (explicitNonBookTerms && !explicitBookTerms)) return "not_book";
-  if (bookCategory || (facts.title && !nonBookCategory) || explicitBookTerms) return "book";
-  if (title && !/^(amazon|online shopping)/i.test(title)) return "book";
-  return "unverified";
-}
-
-
 async function verifiedImageUrl(value: string): Promise<string> {
   const url = clean(value, 1000);
   if (!/^https:\/\//i.test(url)) return "";
@@ -233,6 +218,7 @@ export async function POST(request: Request) {
       description: clean(jsonLd.description || meta(html, "og:description") || meta(html, "description"), 4000),
       category: "",
       image: clean(jsonLd.image || meta(html, "og:image"), 1000),
+      bookSchema: Boolean(jsonLd.bookSchema),
     };
     // Amazon may block server-side requests. Use public bibliographic catalogues as a fallback.
     const pageIsbn = extractIsbn(html);
@@ -245,12 +231,20 @@ export async function POST(request: Request) {
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
       image: amazonFacts.image || catalogueFacts.image || `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`,
+      bookSchema: amazonFacts.bookSchema,
     };
     if (!amazonFacts.title && catalogueFacts.title) {
       fetchNote = [fetchNote, "Book details were recovered from a public book catalogue because Amazon did not return its product page."].filter(Boolean).join(" ");
     }
-    const classificationFacts: Facts = { ...facts, category: facts.category || "" };
-    const productType = classifyAmazonProduct(parsedUrl, classificationFacts);
+    const productType = classifyBookEvidence({
+      path: parsedUrl.pathname,
+      title: facts.title,
+      author: facts.author,
+      category: facts.category,
+      hasIsbn: Boolean(pageIsbn),
+      hasBookSchema: Boolean(facts.bookSchema),
+      hasBookFormat: /\\b(?:paperback|hardcover|kindle|mass market paperback|board book|spiral[- ]bound|library binding)\\b/i.test(html),
+    });
     if (productType !== "book") {
       return NextResponse.json({
         asin: asin.toUpperCase(),
