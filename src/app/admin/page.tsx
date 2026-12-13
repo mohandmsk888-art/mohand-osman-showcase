@@ -53,7 +53,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return <main className="container section">
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div><p className="kicker">PRIVATE WORKSPACE</p><h1 className="title mt-3">{en?"Product management":"إدارة المنتجات"}</h1><p className="mt-2 text-sm text-[var(--muted)]">{en?"Add products as drafts, then review their details before publishing.":"أضف منتجات جديدة كمسودات، ثم راجع بياناتها قبل نشرها."}</p></div>
-      <div className="flex flex-wrap items-center gap-2"><Link href="/admin/import-book" className="btn btn-dark">{en?"Import Amazon book":"استيراد كتاب من أمازون"}</Link><Link href="/admin/affiliate" className="btn btn-orange">{en?"Affiliate management":"إدارة التسويق بالعمولة"}</Link><form action={logoutAction}><button className="btn btn-outline" type="submit">{en?"Sign out":"تسجيل الخروج"}</button></form></div>
+      <div className="flex flex-wrap items-center gap-2"><Link href="/admin/import-book" className="btn btn-dark">{en?"Import Amazon image/product":"استيراد صورة كتاب أو منتج من أمازون"}</Link><Link href="/admin/affiliate" className="btn btn-orange">{en?"Affiliate management":"إدارة التسويق بالعمولة"}</Link><form action={logoutAction}><button className="btn btn-outline" type="submit">{en?"Sign out":"تسجيل الخروج"}</button></form></div>
     </div>
     {params.deleted ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Product deleted successfully.":"تم حذف المنتج بنجاح."}</p> : null}
     {params.affiliateUpdated ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Affiliate book details were saved.":"تم حفظ جميع تعديلات كتاب العمولة."}</p> : null}
