@@ -50,16 +50,18 @@ export async function changeProductStatusAction(formData: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = String(formData.get("slug") || "");
   const status = String(formData.get("status") || "");
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (status !== "draft" && status !== "published")) redirect("/admin?error=status");
+  const tab = String(formData.get("tab") || "my-books");
+  const returnTab = ["my-books","tee-designs"].includes(tab) ? tab : "my-books";
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || (status !== "draft" && status !== "published")) redirect("/admin?tab="+returnTab+"&error=status");
   try {
     await setProductStatus(slug, status);
   } catch {
-    redirect("/admin?error=publish");
+    redirect("/admin?tab="+returnTab+"&error=publish");
   }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
-  redirect("/admin?updated=1");
+  redirect("/admin?tab="+returnTab+"&updated=1");
 }
 
 
