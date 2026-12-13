@@ -78,6 +78,10 @@ function usableBookTitle(value: unknown): string {
   let title = clean(value, 300);
   title = title.replace(/^Amazon(?:\.com)?\s*[:|–—-]\s*/i, "").replace(/\s*[:|–—-]\s*Amazon(?:\.com)?$/i, "").trim();
   if (!title || /^(?:amazon(?:\.com)?|online shopping(?: for electronics.*)?)$/i.test(title)) return "";
+  // Strip only unmistakable SEO/format suffixes; preserve legitimate colon titles.
+  const marketingSuffix = /^(?:coloring|colouring|activity|workbook|work book|journal|planner|notebook|guide book|book for|the ultimate|a complete|super cute|cute and|cute &|for adults|for teens|for kids|for children|with over|featuring|includes)\b/i;
+  const colon = title.indexOf(":");
+  if (colon > 1 && marketingSuffix.test(title.slice(colon + 1).trim())) title = title.slice(0, colon).trim();
   return title;
 }
 
@@ -125,66 +129,57 @@ function isbn13From10(isbn: string): string {
 
 async function fallbackBookData(isbn: string): Promise<Partial<Facts>> {
   if (!/^[0-9]{9}[0-9X]$/i.test(isbn) && !/^[0-9]{13}$/.test(isbn)) return {};
-  const headers = { "User-Agent": "MohandOsmanBookImporter/1.1", "Accept": "application/json" };
+  const headers = { "User-Agent": "MohandOsmanBookImporter/1.2", "Accept": "application/json" };
   const isbnCandidates = Array.from(new Set([isbn, isbn.length === 10 ? isbn13From10(isbn) : isbn].filter(Boolean)));
+  const merged: Partial<Facts> = {};
 
-  // First ask Open Library's exact-ISBN edition endpoint. Its title field is the
-  // bibliographic main title (not Amazon's SEO heading or appended subtitle).
+  // Query every catalogue independently. A title-only hit must never stop
+  // lookup of the author or other bibliographic fields.
   for (const candidate of isbnCandidates) {
-    try {
-      const endpoint = "https://openlibrary.org/api/books?bibkeys=" + encodeURIComponent("ISBN:" + candidate) + "&format=json&jscmd=data";
-      const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) continue;
-      const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string; small?: string } }>;
-      const edition = payload["ISBN:" + candidate];
-      if (edition?.title && edition.authors?.some(person => person.name?.trim())) {
-        return {
-          title: clean(edition.title, 250),
-          author: clean((edition.authors || []).map(person => person.name || "").filter(Boolean).join(", "), 180),
-          category: clean((edition.subjects || []).slice(0, 5).map(subject => subject.name || "").filter(Boolean).join(", "), 180),
-          image: clean(edition.cover?.large || edition.cover?.medium || edition.cover?.small || "", 1000),
-        };
-      }
-    } catch { /* Continue with Google Books and Open Library search. */ }
+    const tasks = await Promise.allSettled([
+      (async () => {
+        const endpoint = "https://openlibrary.org/api/books?bibkeys=" + encodeURIComponent("ISBN:" + candidate) + "&format=json&jscmd=data";
+        const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(9000) });
+        if (!response.ok) return;
+        const payload = await response.json() as Record<string, { title?: string; authors?: Array<{ name?: string }>; subjects?: Array<{ name?: string }>; cover?: { large?: string; medium?: string; small?: string } }>;
+        const edition = payload["ISBN:" + candidate];
+        if (!edition) return;
+        if (!merged.title && edition.title) merged.title = clean(edition.title, 250);
+        if (!merged.author && edition.authors?.length) merged.author = clean(edition.authors.map(person => person.name || "").filter(Boolean).join(", "), 180);
+        if (!merged.category && edition.subjects?.length) merged.category = clean(edition.subjects.slice(0, 5).map(subject => subject.name || "").filter(Boolean).join(", "), 180);
+        if (!merged.image && edition.cover) merged.image = clean(edition.cover.large || edition.cover.medium || edition.cover.small || "", 1000);
+      })(),
+      (async () => {
+        const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent("isbn:" + candidate), { headers, cache: "no-store", signal: AbortSignal.timeout(9000) });
+        if (!response.ok) return;
+        const payload = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; description?: string; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string }; industryIdentifiers?: Array<{ identifier?: string }> } }> };
+        const info = payload.items?.map(item => item.volumeInfo).find(Boolean);
+        if (!info) return;
+        const identifiers = (info.industryIdentifiers || []).map(item => (item.identifier || "").replace(/[-\s]/g, "").toUpperCase());
+        if (identifiers.length && !identifiers.includes(candidate.toUpperCase()) && !(candidate.length === 10 && identifiers.includes(isbn13From10(candidate)))) return;
+        if (!merged.title && info.title) merged.title = clean(info.title, 250);
+        if (!merged.author && info.authors?.length) merged.author = clean(info.authors.join(", "), 180);
+        if (!merged.description && info.description) merged.description = clean(info.description, 4000);
+        if (!merged.category && info.categories?.length) merged.category = clean(info.categories.join(", "), 180);
+        if (!merged.image && info.imageLinks) merged.image = clean((info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || "").replace(/^http:/i, "https:"), 1000);
+      })(),
+      (async () => {
+        const endpoint = "https://openlibrary.org/search.json?isbn=" + encodeURIComponent(candidate) + "&fields=title,author_name,subject,cover_i,isbn&limit=5";
+        const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(9000) });
+        if (!response.ok) return;
+        const payload = await response.json() as { docs?: Array<{ title?: string; author_name?: string[]; subject?: string[]; cover_i?: number; isbn?: string[] }> };
+        const book = payload.docs?.find(doc => !doc.isbn?.length || doc.isbn.some(id => id.replace(/[-\s]/g, "").toUpperCase() === candidate.toUpperCase()));
+        if (!book) return;
+        if (!merged.title && book.title) merged.title = clean(book.title, 250);
+        if (!merged.author && book.author_name?.length) merged.author = clean(book.author_name.join(", "), 180);
+        if (!merged.category && book.subject?.length) merged.category = clean(book.subject.slice(0, 5).join(", "), 180);
+        if (!merged.image && book.cover_i) merged.image = "https://covers.openlibrary.org/b/id/" + book.cover_i + "-L.jpg";
+      })(),
+    ]);
+    for (const task of tasks) if (task.status === "rejected") console.warn("[book-import] catalogue lookup failed:", task.reason);
+    if (merged.title && merged.author && merged.category && merged.image) break;
   }
-
-  for (const candidate of isbnCandidates) {
-    try {
-      const response = await fetch("https://www.googleapis.com/books/v1/volumes?q=" + encodeURIComponent("isbn:" + candidate), {
-        headers, cache: "no-store", signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) continue;
-      const payload = await response.json() as { items?: Array<{ volumeInfo?: { title?: string; authors?: string[]; description?: string; categories?: string[]; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }> };
-      const info = payload.items?.[0]?.volumeInfo;
-      if (info?.title) {
-        const image = clean((info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || "").replace(/^http:/i, "https:"), 1000);
-        return {
-          title: clean(info.title, 250),
-          author: clean((info.authors || []).join(", "), 180),
-          description: clean(info.description || "", 4000),
-          category: clean((info.categories || []).join(", "), 180),
-          image,
-        };
-      }
-    } catch { /* Continue with the next ISBN and catalogue. */ }
-  }
-
-  for (const candidate of isbnCandidates) {
-    try {
-      const endpoint = "https://openlibrary.org/search.json?isbn=" + encodeURIComponent(candidate) + "&fields=title,author_name,subject,cover_i&limit=1";
-      const response = await fetch(endpoint, { headers, cache: "no-store", signal: AbortSignal.timeout(8000) });
-      if (!response.ok) continue;
-      const payload = await response.json() as { docs?: Array<{ title?: string; author_name?: string[]; subject?: string[]; cover_i?: number }> };
-      const book = payload.docs?.[0];
-      if (book?.title) return {
-        title: clean(book.title, 250),
-        author: clean((book.author_name || []).join(", "), 180),
-        category: clean((book.subject || []).slice(0, 5).join(", "), 180),
-        image: book.cover_i ? "https://covers.openlibrary.org/b/id/" + book.cover_i + "-L.jpg" : "",
-      };
-    } catch { /* Try the next catalogue identifier. */ }
-  }
-  return {};
+  return merged;
 }
 
 function parseJson(raw: string): Record<string, unknown> {
@@ -252,7 +247,7 @@ export async function POST(request: Request) {
     const facts: Facts = {
       // Prefer a bibliographic catalogue's actual title field over Amazon's SEO heading,
       // which often concatenates the title, subtitle, and keyword-rich parenthetical text.
-      title: usableBookTitle(catalogueFacts.title) || usableBookTitle(amazonFacts.title) || "",
+      title: usableBookTitle(catalogueFacts.title) || usableBookTitle(jsonLd.title) || usableBookTitle(htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)) || "",
       author: catalogueFacts.author || amazonFacts.author || "",
       description: amazonFacts.description || catalogueFacts.description || "",
       category: catalogueFacts.category || "",
