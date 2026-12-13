@@ -1,7 +1,7 @@
 import {notFound} from "next/navigation";
 import {AmazonRedirect} from "@/components/amazon-redirect";
 
-const AMAZON_HOST=/^(?:www\.)?amazon\.(?:com|com\.eg|co\.uk|de|fr|it|es|ca|com\.au|co\.jp|in|ae|sa|nl|se|pl|com\.mx|com\.br)$/i;
+const AMAZON_HOST=/^(?:(?:www\.)?amazon\.(?:com|com\.eg|co\.uk|de|fr|it|es|ca|com\.au|co\.jp|in|ae|sa|nl|se|pl|com\.mx|com\.br)|(?:www\.)?amzn\.to|(?:www\.)?link\.amazon)$/i;
 
 export default async function AmazonRedirectPage({searchParams}:{searchParams:Promise<{url?:string}>}) {
   const {url}=await searchParams;
