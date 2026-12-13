@@ -9,6 +9,9 @@ export default async function AmazonRedirectPage({searchParams}:{searchParams:Pr
   try {
     const parsed=new URL(url||"");
     if(parsed.protocol!=="https:"||!AMAZON_HOST.test(parsed.hostname)) notFound();
+    const shortLink=/^(?:www\.)?(?:amzn\.to|link\.amazon)$/i.test(parsed.hostname);
+    const tag=process.env.AMAZON_ASSOCIATES_TAG?.trim();
+    if(!shortLink && tag && /^[A-Za-z0-9-]+$/.test(tag) && !parsed.searchParams.has("tag")) parsed.searchParams.set("tag",tag);
     destination=parsed.toString();
   } catch {
     notFound();
