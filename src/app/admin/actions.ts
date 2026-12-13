@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
 import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
+import { getAdminPasswordState, saveAdminPasswordHash } from "@/lib/admin-password";
 
 async function generateAndSaveProductSeo(slug: string) {
   const product = await getAdminProduct(slug);
@@ -31,7 +32,8 @@ export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const expectedEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  const passwordHash = process.env.ADMIN_PASSWORD_HASH || "";
+  let passwordHash = "";
+  try { passwordHash = (await getAdminPasswordState()).hash; } catch { redirect("/admin/login?error=1"); }
   if (!expectedEmail || !passwordHash || !email || !password || email !== expectedEmail) {
     redirect("/admin/login?error=1");
   }
@@ -39,6 +41,26 @@ export async function loginAction(formData: FormData) {
   if (!valid) redirect("/admin/login?error=1");
   await createAdminSession(email);
   redirect("/admin");
+}
+
+export async function changeAdminPasswordAction(formData: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const currentPassword = String(formData.get("current_password") || "");
+  const newPassword = String(formData.get("new_password") || "");
+  const confirmPassword = String(formData.get("confirm_password") || "");
+  if (newPassword.length < 12) redirect("/admin?passwordError=weak");
+  if (newPassword !== confirmPassword) redirect("/admin?passwordError=mismatch");
+  let currentHash = "";
+  try { currentHash = (await getAdminPasswordState()).hash; } catch { redirect("/admin?passwordError=unavailable"); }
+  if (!currentHash || !(await bcrypt.compare(currentPassword, currentHash))) redirect("/admin?passwordError=current");
+  try {
+    const nextHash = await bcrypt.hash(newPassword, 12);
+    await saveAdminPasswordHash(nextHash);
+  } catch {
+    redirect("/admin?passwordError=unavailable");
+  }
+  await clearAdminSession();
+  redirect("/admin/login?passwordChanged=1");
 }
 
 export async function logoutAction() {
