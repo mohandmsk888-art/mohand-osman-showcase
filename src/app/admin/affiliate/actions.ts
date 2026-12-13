@@ -74,7 +74,7 @@ export async function changeAffiliateProductStatusAction(data: FormData) {
 export async function deleteAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); if(!id) redirect("/admin/affiliate?error=validation");
-  try { await deleteAffiliateProduct(id); } catch { const target=formText(data,"return_to")==="affiliate-books"?"/admin?tab=affiliate-books":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
+  try { await deleteAffiliateProduct(id); } catch { const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateDeleted=1");
   if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateDeleted=1");
