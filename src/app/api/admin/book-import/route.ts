@@ -287,14 +287,13 @@ export async function POST(request: Request) {
     const titleAr = clean(generated.title_ar, 180);
     const descriptionEn = clean(generated.description_en, 5000) || facts.description;
     const descriptionAr = clean(generated.description_ar, 5000);
+    // Arabic title and description are optional; only the English description is required to save a useful draft.
     const missingContentFields = [
-      !titleAr ? "Arabic title" : "",
       !descriptionEn ? "English description" : "",
-      !descriptionAr ? "Arabic description" : "",
     ].filter(Boolean);
     aiAvailable = missingContentFields.length === 0;
     if (missingContentFields.length) {
-      fetchNote = [fetchNote, "Automatic content is incomplete: " + missingContentFields.join(", ") + ". Review and enter the missing fields manually; the Arabic title and description are optional."].filter(Boolean).join(" ");
+      fetchNote = [fetchNote, "Automatic content is incomplete: " + missingContentFields.join(", ") + ". Enter the missing English description manually; the Arabic title and description are optional."].filter(Boolean).join(" ");
     }
     const seo = await generateProductSeo({
       slug: title ? "book-import-preview" : "",
