@@ -253,7 +253,7 @@ export async function POST(request: Request) {
     if (accountId && token && (facts.title || facts.description || facts.author)) {
       try {
         const prompt = `You are an expert bilingual English-Arabic book listing editor. Preserve the verified English main title exactly as supplied; do not append the subtitle or marketing keywords. Translate the title naturally into Modern Standard Arabic for the Arabic title field. Use the supplied author, category, and source description. Never invent an author, plot event, feature, page count, dimension, format, or audience. Rewrite the source description in original, clear English without copying its wording, then translate that rewritten description into fluent Modern Standard Arabic. If the source description is empty, write concise high-level descriptions only when you can confidently identify this well-known work; do not invent specifics. If uncertain, return empty descriptions. Aim for 90-140 words per language when facts permit. Return one valid JSON object only, with double-quoted keys and string values, no markdown or prose: {"title_ar":"","author":"","category":"","description_en":"","description_ar":""}.\nVerified English main title: ${facts.title}\nSource author: ${facts.author}\nSource description: ${facts.description}\nMarketplace: ${parsedUrl.hostname}\nASIN: ${asin}`;
-        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct-fast`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1800 }), cache: "no-store", signal: AbortSignal.timeout(25000) });
+        const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/meta/llama-3.1-8b-instruct-fast`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ prompt, max_tokens: 1800, response_format: { type: "json_object" } }), cache: "no-store", signal: AbortSignal.timeout(25000) });
         const rawBody = await response.text();
         let payload: { success?: boolean; result?: { response?: string }; errors?: Array<{ code?: number; message?: string }>; message?: string };
         try {
@@ -285,13 +285,15 @@ export async function POST(request: Request) {
     const author = clean(generated.author, 180) || facts.author;
     const category = clean(generated.category, 100) || clean(facts.category, 100);
     const titleAr = clean(generated.title_ar, 180);
-    const descriptionEn = clean(generated.description_en, 5000) || facts.description;
+    const aiDescriptionEn = clean(generated.description_en, 5000);
+    const descriptionEn = aiDescriptionEn || facts.description;
     const descriptionAr = clean(generated.description_ar, 5000);
-    // Arabic title and description are optional; only the English description is required to save a useful draft.
+    // Arabic title and description are optional. Only report AI success when it actually
+    // generated the English description; a catalogue fallback is source data, not AI output.
+    aiAvailable = Boolean(aiDescriptionEn);
     const missingContentFields = [
       !descriptionEn ? "English description" : "",
     ].filter(Boolean);
-    aiAvailable = missingContentFields.length === 0;
     if (missingContentFields.length) {
       fetchNote = [fetchNote, "Automatic content is incomplete: " + missingContentFields.join(", ") + ". Enter the missing English description manually; the Arabic title and description are optional."].filter(Boolean).join(" ");
     }
