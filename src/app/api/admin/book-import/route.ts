@@ -243,7 +243,7 @@ export async function POST(request: Request) {
       category: facts.category,
       hasIsbn: Boolean(pageIsbn),
       hasBookSchema: Boolean(facts.bookSchema),
-      hasBookFormat: /\\b(?:paperback|hardcover|kindle|mass market paperback|board book|spiral[- ]bound|library binding)\\b/i.test(html),
+      hasBookFormat: /\b(?:paperback|hardcover|kindle|mass market paperback|board book|spiral[- ]bound|library binding)\b/i.test(html),
     });
     if (productType !== "book") {
       return NextResponse.json({
