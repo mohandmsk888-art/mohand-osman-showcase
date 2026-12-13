@@ -83,7 +83,7 @@ export async function createAffiliateImageDraft(input: { section: AffiliateSecti
   if (!verifiedAffiliateUrl(affiliateUrl)) throw new Error("Invalid affiliate URL");
   const source = parseAmazonProductUrl(input.resolvedAmazonUrl);
   if (!source?.asin) throw new Error("Could not resolve Amazon product ASIN");
-  if (!/^https:\\/\\//i.test(input.imageUrl)) throw new Error("Invalid product image");
+  if (!input.imageUrl.startsWith("https://")) throw new Error("Invalid product image");
   if (input.section === "books") {
     const existing = await db.query(
       "SELECT id FROM public.affiliate_products WHERE section=$1 AND marketplace=$2 AND asin=$3 LIMIT 1",
