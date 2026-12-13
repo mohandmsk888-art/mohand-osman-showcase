@@ -2,11 +2,19 @@
 
 import { useState } from "react";
 
-export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = true, hint, name = "image_urls" }: { initialUrls?: string[]; locale?: "ar" | "en"; multiple?: boolean; hint?: string; name?: string }) {
+type AmazonImagePreview = { asin: string; marketplace: string; imageUrl: string };
+
+export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = true, hint, name = "image_urls", enableAmazonImport = false }: { initialUrls?: string[]; locale?: "ar" | "en"; multiple?: boolean; hint?: string; name?: string; enableAmazonImport?: boolean }) {
   const en = locale === "en";
   const [urls, setUrls] = useState<string[]>(initialUrls);
   const [busy, setBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [savingImport, setSavingImport] = useState(false);
   const [error, setError] = useState("");
+  const [importError, setImportError] = useState("");
+  const [importSuccess, setImportSuccess] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [importPreview, setImportPreview] = useState<AmazonImagePreview | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   async function upload(files: FileList | null) {
@@ -31,7 +39,58 @@ export function ImageUploadField({ initialUrls = [], locale = "ar", multiple = t
     }
   }
 
+  async function retrieveAmazonImage() {
+    setImportBusy(true); setImportError(""); setImportSuccess(""); setImportPreview(null);
+    try {
+      const response = await fetch("/api/admin/amazon-image", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceUrl }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || (en ? "Could not retrieve an image from Amazon." : "تعذر جلب الصورة من أمازون."));
+      setImportPreview(data as AmazonImagePreview);
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : (en ? "Image retrieval failed." : "فشل جلب الصورة."));
+    } finally { setImportBusy(false); }
+  }
+
+  async function acceptAmazonImage() {
+    if (!importPreview) return;
+    setSavingImport(true); setImportError(""); setImportSuccess("");
+    try {
+      const response = await fetch("/api/admin/amazon-image/save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceUrl, imageUrl: importPreview.imageUrl }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || (en ? "Could not save the imported image." : "تعذر حفظ الصورة المستوردة."));
+      setUrls(current => multiple ? [...current, data.url as string] : [data.url as string]);
+      setImportPreview(null); setSourceUrl("");
+      setImportSuccess(en ? "Image added to this product. Save the product as a draft below." : "تمت إضافة الصورة إلى المنتج. احفظ المنتج كمسودة من الزر أدناه.");
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : (en ? "Could not save the image." : "تعذر حفظ الصورة."));
+    } finally { setSavingImport(false); }
+  }
+
   return <div>
+    {enableAmazonImport ? <section className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3">
+      <p className="text-sm font-bold">{en ? "Import image from a public Amazon product link" : "استيراد الصورة من رابط أمازون العام"}</p>
+      <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{en ? "Works with public book and T-shirt product pages. No Associates link is required. The image will be added to this form only; it will not create or publish a product." : "يعمل مع صفحات الكتب والتيشيرتات العامة، ولا يحتاج إلى رابط عمولة. ستُضاف الصورة إلى هذا النموذج فقط، ولن يُنشأ منتج تلقائيًا أو يُنشر."}</p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input type="url" value={sourceUrl} onChange={event => { setSourceUrl(event.target.value); setImportPreview(null); setImportError(""); setImportSuccess(""); }} placeholder="https://www.amazon.com/dp/XXXXXXXXXX" dir="ltr" className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-white p-3 text-sm" />
+        <button type="button" disabled={importBusy || !sourceUrl.trim()} onClick={retrieveAmazonImage} className="btn btn-dark">{importBusy ? (en ? "Retrieving…" : "جارٍ الجلب…") : (en ? "Retrieve image" : "جلب الصورة")}</button>
+      </div>
+      {importError ? <p role="alert" className="mt-2 text-sm text-red-700">{importError}</p> : null}
+      {importSuccess ? <p role="status" className="mt-2 text-sm text-green-700">{importSuccess}</p> : null}
+      {importPreview ? <div className="mt-3 flex flex-col gap-3 rounded-lg border border-[var(--line)] bg-white p-3 sm:flex-row sm:items-center">
+        <img src={importPreview.imageUrl} alt={en ? "Amazon product image preview" : "معاينة صورة المنتج من أمازون"} className="mx-auto max-h-56 max-w-40 object-contain" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-[var(--muted)]" dir="ltr">ASIN: {importPreview.asin} · {importPreview.marketplace}</p>
+          <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{en ? "Check the image, then add it to the product image field." : "راجع الصورة، ثم أضفها إلى خانة صور المنتج."}</p>
+          <button type="button" disabled={savingImport} onClick={acceptAmazonImage} className="btn btn-dark mt-3 w-full">{savingImport ? (en ? "Saving image…" : "جارٍ حفظ الصورة…") : (en ? "Use this image" : "اعتماد الصورة")}</button>
+        </div>
+      </div> : null}
+    </section> : null}
     <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple={multiple} disabled={busy} onChange={event => { void upload(event.target.files); event.currentTarget.value = ""; }} className="mt-2 w-full rounded-xl border border-[var(--line)] p-3 text-sm" />
     <input type="hidden" name={name} value={urls.join("\n")} />
     <p className="mt-2 text-xs text-[var(--muted)]">{hint || (en ? "JPG, PNG, WebP or AVIF, up to 5 MB per image." : "JPG أو PNG أو WebP أو AVIF، حتى 5 ميجابايت للصورة.")}</p>
