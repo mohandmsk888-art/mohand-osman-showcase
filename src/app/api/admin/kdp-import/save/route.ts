@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { parseAmazonProductUrl } from "@/lib/affiliate";
 import { createKdpImageDraft } from "@/lib/products";
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
     const imageResponse = await fetch(imageUrl, { cache: "no-store", signal: AbortSignal.timeout(12000) });
     const contentType = (imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    if (!imageResponse.ok || !["image/jpeg", "image/png", "image/webp"].includes(contentType)) return NextResponse.json({ error: "تعذر تنزيل صورة غلاف صالحة من أمازون." }, { status: 422 });
+    if (!imageResponse.ok || !["image/jpeg", "image/png", "image/webp"].includes(contentType) || new URL(imageResponse.url).hostname !== "m.media-amazon.com") return NextResponse.json({ error: "تعذر تنزيل صورة غلاف صالحة من أمازون." }, { status: 422 });
     const bytes = Buffer.from(await imageResponse.arrayBuffer());
     if (!bytes.length || bytes.length > 5 * 1024 * 1024) return NextResponse.json({ error: "حجم صورة الغلاف غير صالح (الحد الأقصى 5 ميجابايت)." }, { status: 422 });
 
@@ -66,8 +66,8 @@ export async function POST(request: Request) {
       const result = await createKdpImageDraft({ asin: source.asin, amazonUrl: source.url, imageUrl: storedImageUrl });
       return NextResponse.json({ success: true, ...result, status: "draft" });
     } catch (error) {
-      // Avoid leaving an orphaned image if the product record could not be created.
       const message = error instanceof Error ? error.message : "";
+      await client.send(new DeleteObjectCommand({ Bucket: "showcase-images", Key: key })).catch(() => undefined);
       return NextResponse.json({ error: message === "KDP_BOOK_ALREADY_EXISTS" ? "هذا الكتاب موجود بالفعل في تبويب كتبي (KDP)." : "تعذر إنشاء مسودة الكتاب. لم يتم حفظ سجل جديد." }, { status: message === "KDP_BOOK_ALREADY_EXISTS" ? 409 : 500 });
     }
   } catch (error) {
