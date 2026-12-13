@@ -11,6 +11,7 @@ import { getLocale } from "@/lib/locale";
 import { getAdminStats, formatBytes } from "@/lib/admin-stats";
 import { listAffiliateProducts, type AffiliateProduct } from "@/lib/affiliate";
 import { updateAffiliateProductAction, changeAffiliateProductStatusAction, deleteAffiliateProductAction } from "./affiliate/actions";
+import { KdpPublicLinkImportForm } from "@/components/kdp-public-link-import-form";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -89,6 +90,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <button className="btn btn-dark mt-3 w-full" type="submit">{en?"Regenerate SEO for all books":"إعادة إنشاء SEO لجميع الكتب"}</button>
         </form>
         {products.some(p=>p.status==="published" && p.seo_metadata?.generatedAt) ? <form action={generateSeoForPublishedProductsAction} className="mt-4 rounded-xl border border-[var(--line)] p-4"><p className="text-sm leading-6 text-[var(--muted)]">{en?"The test SEO result has been saved. You can now generate SEO for all remaining published products using the same zero-cost model.":"تم حفظ نتيجة الاختبار. يمكنك الآن إنشاء SEO لبقية المنتجات المنشورة باستخدام النموذج المجاني نفسه."}</p><button className="btn btn-dark mt-3 w-full" type="submit">{en?"Generate SEO for all published products":"إنشاء SEO لجميع المنتجات المنشورة"}</button></form> : null}
+        {activeTab === "my-books" ? <KdpPublicLinkImportForm locale={locale} /> : null}
         <nav aria-label={en ? "Product status" : "حالة المنتجات"} className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-[var(--surface)] p-1">
           <Link href={`/admin?tab=${activeTab}&status=draft`} aria-current={selectedStatus === "draft" ? "page" : undefined} className={`rounded-lg border px-3 py-3 text-center text-sm transition ${selectedStatus === "draft" ? "border-[var(--brand)] bg-white font-black shadow-sm" : "border-transparent font-semibold"}`}>
             {en ? "Drafts" : "المسودات"} <span className="text-xs text-[var(--muted)]">({selectedDraftCount})</span>
