@@ -115,6 +115,8 @@ function isValidIsbn(value: string): boolean {
 function extractIsbn(html: string): string {
   const candidates = [
     ...html.matchAll(/(?:ISBN(?:-1[03])?|isbn)\s*(?:[:：]|&nbsp;|\s)*([0-9X-]{10,20})/gi),
+    ...html.matchAll(/["']isbn["']\s*:\s*["']([0-9X-]{10,20})["']/gi),
+    ...html.matchAll(/itemprop=["']isbn["'][^>]*content=["']([0-9X-]{10,20})["']/gi),
     ...html.matchAll(/\b(97[89][0-9-]{10,17})\b/g),
   ].map(match => (match[1] || "").replace(/-/g, "").toUpperCase());
   return candidates.find(isValidIsbn) || "";
@@ -235,7 +237,8 @@ export async function POST(request: Request) {
 
     const jsonLd = fromJsonLd(html);
     const amazonFacts: Facts = {
-      title: usableBookTitle(jsonLd.title || meta(html, "og:title") || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)),
+      // Do not use og:title: Amazon frequently turns it into a keyword-heavy SEO heading.
+      title: usableBookTitle(jsonLd.title || htmlText(html, /<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i)),
       author: clean(jsonLd.author || meta(html, "author") || htmlText(html, /<a[^>]+class=["'][^"']*contributorNameID[^"']*["'][^>]*>([\s\S]*?)<\/a>/i), 180),
       description: clean(jsonLd.description || meta(html, "og:description") || meta(html, "description"), 4000),
       category: "",
