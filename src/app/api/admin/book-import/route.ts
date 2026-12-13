@@ -19,6 +19,13 @@ function imageFromHtml(html: string): string {
   return dynamic ? dynamic.replace(/&amp;/g, "&") : "";
 }
 
+async function isVerifiedImage(imageUrl: string): Promise<boolean> {
+  const head = await fetch(imageUrl, { method: "HEAD", redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
+  if (head?.ok && (head.headers.get("content-type") || "").toLowerCase().startsWith("image/")) return true;
+  const get = await fetch(imageUrl, { headers: { Range: "bytes=0-0" }, redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
+  return Boolean(get?.ok && (get.headers.get("content-type") || "").toLowerCase().startsWith("image/"));
+}
+
 async function resolveAffiliate(affiliateUrl: string): Promise<{ targetUrl: string; imageUrl: string }> {
   const response = await fetch(affiliateUrl, {
     redirect: "follow",
@@ -32,8 +39,7 @@ async function resolveAffiliate(affiliateUrl: string): Promise<{ targetUrl: stri
   const html = (await response.text()).slice(0, 1_500_000);
   let imageUrl = imageFromHtml(html);
   if (!imageUrl) imageUrl = `https://m.media-amazon.com/images/P/${source.asin}.01._SCLZZZZZZZ_.jpg`;
-  const check = await fetch(imageUrl, { method: "HEAD", redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null);
-  if (!check?.ok || !(check.headers.get("content-type") || "").toLowerCase().startsWith("image/")) {
+  if (!(await isVerifiedImage(imageUrl))) {
     throw new Error("وصلنا إلى المنتج، لكن تعذر التحقق من صورة صالحة له. لم تُنشأ مسودة.");
   }
   return { targetUrl, imageUrl };
