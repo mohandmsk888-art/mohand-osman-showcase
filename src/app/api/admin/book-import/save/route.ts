@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
 import { createAffiliateProduct, verifiedAffiliateUrl } from "@/lib/affiliate";
+import { generateLocalProductSeo } from "@/lib/seo-generator";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,7 @@ function validSeo(value: unknown): value is ProductSeoMetadata {
   if (!ar || typeof ar !== "object" || !en || typeof en !== "object") return false;
   const arData = ar as Record<string, unknown>;
   const enData = en as Record<string, unknown>;
-  return typeof arData.title === "string" && typeof arData.description === "string" && Array.isArray(arData.keywords) && typeof enData.title === "string" && typeof enData.description === "string" && Array.isArray(enData.keywords);
+  return typeof arData.title === "string" && Boolean(arData.title.trim()) && typeof arData.description === "string" && Boolean(arData.description.trim()) && Array.isArray(arData.keywords) && typeof enData.title === "string" && Boolean(enData.title.trim()) && typeof enData.description === "string" && Boolean(enData.description.trim()) && Array.isArray(enData.keywords);
 }
 
 export async function POST(request: Request) {
@@ -32,11 +33,21 @@ export async function POST(request: Request) {
     const affiliateUrl = verifiedAffiliateUrl(textValue(data.affiliateUrl, 2000));
     const images = Array.isArray(data.images) ? data.images.map(value => textValue(value, 2000)).filter(value => /^https:\/\//i.test(value)).slice(0, 5) : [];
     if (!title) return NextResponse.json({ error: "أدخل عنوان الكتاب بالإنجليزية." }, { status: 400 });
-    if (!description) return NextResponse.json({ error: "أدخل وصف الكتاب بالإنجليزية. الوصف العربي اختياري." }, { status: 400 });
     if (!slug.match(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)) return NextResponse.json({ error: "معرّف الرابط غير صالح. استخدم أحرفًا إنجليزية صغيرة وأرقامًا وشرطات فقط." }, { status: 400 });
     if (!amazonUrl) return NextResponse.json({ error: "رابط أمازون الأصلي غير صالح أو مفقود. أعد استخراج الكتاب من رابط أمازون مباشر." }, { status: 400 });
     if (data.affiliateUrl && !affiliateUrl) return NextResponse.json({ error: "رابط العمولة غير صالح. صححه أو اترك الخانة فارغة لحفظ المسودة." }, { status: 400 });
-    if (!validSeo(data.seo)) return NextResponse.json({ error: "بيانات SEO غير مكتملة. أعد استخراج بيانات الكتاب ثم حاول مرة أخرى." }, { status: 400 });
+    const seoMetadata = validSeo(data.seo) ? data.seo : generateLocalProductSeo({
+      slug,
+      title: titleAr || title,
+      title_en: title,
+      description: descriptionAr || description,
+      description_en: description,
+      category,
+      product_type: "book",
+      brand_slug: "mohand-osman",
+      keywords: [],
+      author,
+    });
     const imageUrl = images[0] || "";
     // Imported third-party titles belong in the affiliate-books catalogue, never the user's own KDP catalogue.
     const affiliateDescription = description;
@@ -53,9 +64,9 @@ export async function POST(request: Request) {
       imageUrl,
       category,
       subcategory: "",
-      seoMetadata: data.seo,
+      seoMetadata,
     });
-    return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: true });
+    return NextResponse.json({ success: true, slug, status: "draft", destination: "affiliate-books", seoSaved: true, seoModel: seoMetadata.model });
   } catch (error) {
     const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
     return NextResponse.json({ error: code === "23505" ? "معرّف الرابط مستخدم بالفعل. غيّره ثم حاول." : "تعذر حفظ الكتاب كمسودة. راجع البيانات وحاول مرة أخرى." }, { status: 500 });
