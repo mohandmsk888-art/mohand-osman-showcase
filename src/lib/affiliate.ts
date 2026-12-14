@@ -73,7 +73,7 @@ export async function createAffiliateProduct(input: {
   await db.query(
     `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
-    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,affiliate ? null : source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 
@@ -115,7 +115,7 @@ export async function updateAffiliateProduct(input: {
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if ((input.amazonUrl && !source) || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   const result = await db.query(
-    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $11::text IS NOT NULL THEN NULL WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
+    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
     [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
