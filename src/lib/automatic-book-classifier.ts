@@ -181,6 +181,33 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
+
+  // Keep the legacy category fields used by the edit forms in sync with the
+  // first assigned taxonomy path. The normalized many-to-many links remain
+  // the source of truth for browsing and multi-category assignments.
+  const primary = await db().query(
+    `SELECT c.name_en AS child_name, parent.name_en AS parent_name
+       FROM public.book_categories c
+       LEFT JOIN public.book_categories parent ON parent.id = c.parent_id
+      WHERE c.id = ANY($1::uuid[])
+      ORDER BY COALESCE(parent.sort_order, c.sort_order), parent.name_en NULLS FIRST, c.sort_order, c.name_en
+      LIMIT 1`,
+    [categoryIds]
+  );
+  const selected = primary.rows[0] as {child_name:string; parent_name:string|null} | undefined;
+  if (selected) {
+    if (input.source === "affiliate") {
+      await db().query(
+        "UPDATE public.affiliate_products SET category=$1,subcategory=$2,updated_at=now() WHERE id=$3 AND section='books'",
+        [selected.parent_name || selected.child_name, selected.parent_name ? selected.child_name : "", input.id]
+      );
+    } else {
+      await db().query(
+        "UPDATE public.products SET category=$1,updated_at=now() WHERE id=$2 AND product_type='book'",
+        [selected.parent_name || selected.child_name, input.id]
+      );
+    }
+  }
   return {assigned:categoryIds.length,source:aiSuggestions.length && amazonCategories.length ? "both" : "description"};
 }
 
