@@ -77,31 +77,30 @@ async function classifyWithAI(input: ClassificationInput, amazonCategories: stri
   } catch { return []; }
 }
 
-function localSuggestions(input: ClassificationInput, existing: Array<{name_en:string; parent_name_en:string|null}>): ModelCategory[] {
+function localSuggestions(input: ClassificationInput, _existing: Array<{name_en:string; parent_name_en:string|null}>): ModelCategory[] {
   const text = normalize([input.title,input.author || "",input.description].join(" "));
+  // Conservative, deterministic fallbacks. These narrow rules are safe enough to
+  // create a missing category when the AI service is unavailable; vague matches
+  // are intentionally excluded to avoid polluting the taxonomy.
   const rules: Array<{terms:string[];parent:string;child:string}> = [
     {terms:["sudoku"],parent:"Puzzles & Brain Games",child:"Sudoku"},
-    {terms:["logic puzzle","brain teaser","crossword","word search","puzzle"],parent:"Puzzles & Brain Games",child:"Logic Puzzles"},
+    {terms:["logic puzzle","brain teaser","crossword","word search","puzzle book"],parent:"Puzzles & Brain Games",child:"Logic Puzzles"},
     {terms:["coloring book","colouring book"],parent:"Art, Coloring & Creativity",child:"Coloring Books"},
-    {terms:["makeup","cosmetic","face chart","beauty"],parent:"Art, Coloring & Creativity",child:"Beauty & Makeup"},
-    {terms:["cookbook","recipe","salad","cooking"],parent:"Cooking & Food",child:"Cookbooks"},
-    {terms:["blood pressure","blood sugar","glucose","health log"],parent:"Health & Wellness",child:"Health Tracking"},
+    {terms:["makeup face chart","face chart coloring","makeup coloring"],parent:"Art, Coloring & Creativity",child:"Beauty & Makeup"},
+    {terms:["cookbook","recipe book"],parent:"Cooking & Food",child:"Cookbooks"},
+    {terms:["blood pressure log","blood sugar log","glucose log","health log book"],parent:"Health & Wellness",child:"Health Tracking"},
     {terms:["mindfulness","meditation","calm mind","stress relief"],parent:"Health & Wellness",child:"Mindfulness"},
     {terms:["journal","journaling","diary"],parent:"Journals & Personal Growth",child:"Journaling"},
     {terms:["self reflection","self-reflection","personal growth"],parent:"Journals & Personal Growth",child:"Self-Reflection"},
-    {terms:["astrology","zodiac","birth chart","natal chart"],parent:"Astrology & Spirituality",child:"Astrology Workbooks"},
+    {terms:["astrology workbook","zodiac workbook","birth chart","natal chart"],parent:"Astrology & Spirituality",child:"Astrology Workbooks"},
     {terms:["creative writing","story writing","write a story"],parent:"Education & Learning",child:"Creative Writing"},
-    {terms:["fantasy","dragon","viking","magic"],parent:"Fiction & Literature",child:"Fantasy"},
-    {terms:["romance","love story"],parent:"Fiction & Literature",child:"Romance"},
+    {terms:["fantasy novel","fantasy fiction","viking coloring","dragon coloring"],parent:"Fiction & Literature",child:"Fantasy"},
+    {terms:["romance novel","romance fiction","love story"],parent:"Fiction & Literature",child:"Romance"},
     {terms:["world war ii","world war 2","wwii"],parent:"Fiction & Literature",child:"World War II Fiction"},
-    {terms:["picture book","early reader","children"],parent:"Children's Books",child:"Picture Books"}
+    {terms:["picture book","early reader","children's picture"],parent:"Children's Books",child:"Picture Books"}
   ];
   const selected = rules.find(rule => rule.terms.some(term => text.includes(normalize(term))));
-  if (!selected) return [];
-  const parentExists = existing.some(item => !item.parent_name_en && canonical(item.name_en) === canonical(selected.parent));
-  const childExists = existing.some(item => canonical(item.name_en) === canonical(selected.child) && canonical(item.parent_name_en || "") === canonical(selected.parent));
-  if (!parentExists || !childExists) return [];
-  return [{parent:selected.parent,child:selected.child,confidence:0.82}];
+  return selected ? [{parent:selected.parent,child:selected.child,confidence:0.82}] : [];
 }
 
 async function resolveCategory(parentName: string, childName: string): Promise<string | null> {
