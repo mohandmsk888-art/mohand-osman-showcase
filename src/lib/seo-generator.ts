@@ -78,7 +78,7 @@ function localSeo(input: SeoInput): ProductSeoMetadata {
   const arTitle = cleanString(input.title, 150) || cleanString(input.title_en, 150) || input.slug;
   const enTitle = cleanString(input.title_en, 150) || cleanString(input.title, 150) || input.slug;
   const arDescription = cleanString(input.description, 190);
-  const enDescription = metaDescription(input.description_en || input.description || input.title_en || input.title, 160);
+  const enDescription = metaDescription(input.description_en || input.title_en || input.title, 160);
   const categoryAr = cleanString(input.category, 60);
   const productAr = input.product_type === "book" ? "كتاب" : "تيشيرت";
   const arKeywords = cleanKeywords([
@@ -124,7 +124,7 @@ function parseModelResult(raw: string, input: SeoInput): ProductSeoMetadata | nu
   const en = parsed.en && typeof parsed.en === "object" ? parsed.en as Record<string, unknown> : {};
   const result: ProductSeoMetadata = {
     ar: {
-      title: cleanString(ar.title, 180),
+      title: cleanString(ar.title, 180) || cleanString(input.title, 180) || cleanString(input.title_en, 180),
       description: cleanString(ar.description, 320),
       keywords: cleanKeywords(ar.keywords),
       imageAlt: cleanString(ar.imageAlt, 240),
@@ -139,7 +139,7 @@ function parseModelResult(raw: string, input: SeoInput): ProductSeoMetadata | nu
     generatedAt: new Date().toISOString(),
     model: "cloudflare-workers-ai:" + MODEL,
   };
-  if (!result.ar.title || !result.ar.description || !result.en.title || !result.en.description) return null;
+  if (!result.en.title || !result.en.description) return null;
   return result;
 }
 
