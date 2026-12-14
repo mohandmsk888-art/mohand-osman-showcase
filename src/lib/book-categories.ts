@@ -157,32 +157,40 @@ export async function getBookCategoryBySlug(slug: string): Promise<BookCategory 
 export async function listBooksForCategory(categoryId: string): Promise<BookCategoryListingItem[]> {
   const db = getPool();
   if (!db) return [];
-  const own = await db.query(
-    `SELECT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
-            COALESCE(NULLIF(p.short_description_en, ''), p.short_description) AS description,
-            p.image_urls->>0 AS image_url
-       FROM public.book_product_categories link
-       JOIN public.products p ON p.id = link.product_id
-       JOIN public.brands b ON b.id = p.brand_id
-      WHERE link.category_id = $1 AND p.status = 'published'
-        AND p.product_type = 'book' AND b.slug = 'mohand-osman'
-      ORDER BY p.featured DESC, p.created_at DESC`,
-    [categoryId]
-  );
-  const affiliate = await db.query(
-    `SELECT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
-            COALESCE(NULLIF(p.description_en, ''), p.description) AS description,
-            p.image_url, p.affiliate_url
-       FROM public.affiliate_book_categories link
-       JOIN public.affiliate_products p ON p.id = link.affiliate_product_id
-      WHERE link.category_id = $1 AND p.status = 'published' AND p.section = 'books'
-      ORDER BY p.featured DESC, p.created_at DESC`,
-    [categoryId]
-  );
-  return [
-    ...own.rows.map(row => ({ ...row, source: "own" as const })),
-    ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
-  ];
+  try {
+    const own = await db.query(
+      `SELECT DISTINCT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
+              COALESCE(NULLIF(p.short_description_en, ''), p.short_description) AS description,
+              p.image_urls->>0 AS image_url, p.featured, p.created_at
+         FROM public.book_product_categories link
+         JOIN public.book_categories assigned_category ON assigned_category.id = link.category_id
+         JOIN public.products p ON p.id = link.product_id
+         JOIN public.brands b ON b.id = p.brand_id
+        WHERE (link.category_id = $1 OR assigned_category.parent_id = $1)
+          AND p.status = 'published' AND p.product_type = 'book' AND b.slug = 'mohand-osman'
+        ORDER BY p.featured DESC, p.created_at DESC`,
+      [categoryId]
+    );
+    const affiliate = await db.query(
+      `SELECT DISTINCT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
+              COALESCE(NULLIF(p.description_en, ''), p.description) AS description,
+              p.image_url, p.affiliate_url, p.featured, p.created_at
+         FROM public.affiliate_book_categories link
+         JOIN public.book_categories assigned_category ON assigned_category.id = link.category_id
+         JOIN public.affiliate_products p ON p.id = link.affiliate_product_id
+        WHERE (link.category_id = $1 OR assigned_category.parent_id = $1)
+          AND p.status = 'published' AND p.section = 'books'
+        ORDER BY p.featured DESC, p.created_at DESC`,
+      [categoryId]
+    );
+    return [
+      ...own.rows.map(row => ({ ...row, source: "own" as const })),
+      ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
+    ];
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return [];
+    throw error;
+  }
 }
 export type AdminBookCategoryTarget = {
   id: string;
