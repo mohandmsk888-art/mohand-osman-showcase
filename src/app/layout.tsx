@@ -19,10 +19,31 @@ export async function generateMetadata(): Promise<Metadata> {
  };
 }
 
+const siteStructuredData = [
+ {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://mohand-osman-showcase.vercel.app/#organization",
+  name: "Mohand Osman",
+  url: "https://mohand-osman-showcase.vercel.app/",
+  description: "Independent creative brands featuring TeeLoom designs and books by Mohand Osman."
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": "https://mohand-osman-showcase.vercel.app/#website",
+  name: "Mohand Osman",
+  url: "https://mohand-osman-showcase.vercel.app/",
+  publisher: { "@id": "https://mohand-osman-showcase.vercel.app/#organization" },
+  inLanguage: ["en", "ar"]
+ }
+];
+
 export default async function RootLayout({children}:{children:React.ReactNode}) {
  const locale = await getLocale();
  const en = locale === "en";
  return <html lang={locale} dir={en ? "ltr" : "rtl"}><body>
+  <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteStructuredData).replace(/</g, "\\u003c") }} />
   <VisitorTracker />
   <header className="border-b border-[var(--line)] bg-white/80 backdrop-blur">
    <div className="container flex min-h-[76px] items-center justify-between gap-4">
