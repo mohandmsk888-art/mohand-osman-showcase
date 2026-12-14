@@ -218,3 +218,37 @@ export async function listAdminBookCategoryTargets(): Promise<AdminBookCategoryT
     ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
   ];
 }
+
+
+export type AdminBookCategoryAssignment = {
+  source: "own" | "affiliate";
+  slug: string;
+  name_en: string;
+  parent_name_en: string | null;
+};
+
+/** Category assignments for the admin catalogue, including automatic and manual links. */
+export async function listAdminBookCategoryAssignments(): Promise<AdminBookCategoryAssignment[]> {
+  const db = getPool();
+  if (!db) return [];
+  const own = await db.query(
+    `SELECT 'own'::text AS source, p.slug, c.name_en, parent.name_en AS parent_name_en
+       FROM public.book_product_categories link
+       JOIN public.book_categories c ON c.id = link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id = c.parent_id
+       JOIN public.products p ON p.id = link.product_id
+       JOIN public.brands b ON b.id = p.brand_id
+      WHERE p.product_type = 'book' AND b.slug = 'mohand-osman'
+      ORDER BY p.slug, parent.name_en NULLS FIRST, c.name_en`
+  );
+  const affiliate = await db.query(
+    `SELECT 'affiliate'::text AS source, p.slug, c.name_en, parent.name_en AS parent_name_en
+       FROM public.affiliate_book_categories link
+       JOIN public.book_categories c ON c.id = link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id = c.parent_id
+       JOIN public.affiliate_products p ON p.id = link.affiliate_product_id
+      WHERE p.section = 'books'
+      ORDER BY p.slug, parent.name_en NULLS FIRST, c.name_en`
+  );
+  return [...own.rows, ...affiliate.rows] as AdminBookCategoryAssignment[];
+}
