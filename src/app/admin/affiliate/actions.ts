@@ -54,7 +54,9 @@ export async function createAffiliateProductAction(data: FormData) {
       const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
       await saveAffiliateProductSeo(input.slug, seo);
     } catch (error) { console.error("Affiliate book SEO generation failed", { slug: input.slug, error }); }
-    try { await autoClassifyAffiliateBookBySlug(input.slug); } catch (error) { console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    let categoryWarning = false;
+    try { categoryWarning = (await autoClassifyAffiliateBookBySlug(input.slug)).assigned === 0; } catch (error) { categoryWarning = true; console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    refresh(); redirect("/admin?tab=affiliate-books&created=1"+(categoryWarning?"&categoryWarning=1":""));
   }
   refresh(); redirect("/admin/affiliate?created=1");
 }
@@ -71,7 +73,9 @@ export async function updateAffiliateProductAction(data: FormData) {
       const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
       await saveAffiliateProductSeo(input.slug, seo);
     } catch (error) { console.error("Affiliate book SEO regeneration failed", { slug: input.slug, error }); }
-    try { await autoClassifyAffiliateBookBySlug(input.slug); } catch (error) { console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    let categoryWarning = false;
+    try { categoryWarning = (await autoClassifyAffiliateBookBySlug(input.slug)).assigned === 0; } catch (error) { categoryWarning = true; console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    refresh(); redirect("/admin?tab=affiliate-books&affiliateUpdated=1"+(categoryWarning?"&categoryWarning=1":""));
   }
   refresh();
   if (input.section === "books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
