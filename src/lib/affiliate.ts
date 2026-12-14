@@ -137,3 +137,12 @@ export async function deleteAffiliateProduct(id: string) {
   const result = await db.query("DELETE FROM public.affiliate_products WHERE id=$1 RETURNING id", [id]);
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
+
+export async function saveAffiliateProductSeo(slug: string, seo: ProductSeoMetadata): Promise<void> {
+  const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
+  const result = await db.query(
+    "UPDATE public.affiliate_products SET seo_metadata=$1::jsonb,updated_at=now() WHERE slug=$2 RETURNING id",
+    [JSON.stringify(seo),slug]
+  );
+  if (!result.rowCount) throw new Error("Affiliate product not found");
+}
