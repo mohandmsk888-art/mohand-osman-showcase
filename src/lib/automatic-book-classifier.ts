@@ -125,7 +125,7 @@ async function resolveCategory(parentName: string, childName: string): Promise<s
     } catch { return null; }
   }
   if (!parent) return null;
-  let child = find(childName, parent.id);
+  const child = find(childName, parent.id);
   if (!child) {
     const slugPart = canonical(childName).replace(/ /g,"-").slice(0,65).replace(/-+$/,"");
     if (!slugPart) return parent.id;
