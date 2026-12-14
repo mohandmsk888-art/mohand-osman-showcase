@@ -115,6 +115,7 @@ export async function updateProductAction(formData: FormData) {
   }
   let seoWarning = false;
   try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
+  try { await autoClassifyOwnBookBySlug(slug); } catch (error) { console.error("Automatic book classification failed", { slug, error }); }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
