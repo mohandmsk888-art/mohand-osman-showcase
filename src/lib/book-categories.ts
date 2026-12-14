@@ -107,3 +107,58 @@ export async function replaceAffiliateBookCategories(affiliateProductId: string,
     client.release();
   }
 }
+
+export type BookCategoryListingItem = {
+  slug: string;
+  title: string;
+  description: string;
+  image_url: string | null;
+  source: "own" | "affiliate";
+  affiliate_url?: string | null;
+};
+
+export async function getBookCategoryBySlug(slug: string): Promise<BookCategory | null> {
+  const db = getPool();
+  if (!db) return null;
+  const result = await db.query(
+    `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
+            p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
+       FROM public.book_categories c
+       LEFT JOIN public.book_categories p ON p.id = c.parent_id
+      WHERE c.slug = $1 AND c.is_active = true AND (p.id IS NULL OR p.is_active = true)
+      LIMIT 1`,
+    [slug]
+  );
+  return (result.rows[0] as BookCategory | undefined) ?? null;
+}
+
+export async function listBooksForCategory(categoryId: string): Promise<BookCategoryListingItem[]> {
+  const db = getPool();
+  if (!db) return [];
+  const own = await db.query(
+    `SELECT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
+            COALESCE(NULLIF(p.short_description_en, ''), p.short_description) AS description,
+            p.image_urls->>0 AS image_url
+       FROM public.book_product_categories link
+       JOIN public.products p ON p.id = link.product_id
+       JOIN public.brands b ON b.id = p.brand_id
+      WHERE link.category_id = $1 AND p.status = 'published'
+        AND p.product_type = 'book' AND b.slug = 'mohand-osman'
+      ORDER BY p.featured DESC, p.created_at DESC`,
+    [categoryId]
+  );
+  const affiliate = await db.query(
+    `SELECT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
+            COALESCE(NULLIF(p.description_en, ''), p.description) AS description,
+            p.image_url, p.affiliate_url
+       FROM public.affiliate_book_categories link
+       JOIN public.affiliate_products p ON p.id = link.affiliate_product_id
+      WHERE link.category_id = $1 AND p.status = 'published' AND p.section = 'books'
+      ORDER BY p.featured DESC, p.created_at DESC`,
+    [categoryId]
+  );
+  return [
+    ...own.rows.map(row => ({ ...row, source: "own" as const })),
+    ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
+  ];
+}
