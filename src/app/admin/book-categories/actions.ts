@@ -24,7 +24,7 @@ export async function createBookCategoryAction(form: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const slug = value(form, "slug").toLowerCase();
   const name = value(form, "name_en");
-  const parent = value(form, "parent_id") || null;
+  const parent = null;
   const description = value(form, "description_en");
   const sort = Number(value(form, "sort_order") || 0);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !name || name.length > 100 || description.length > 500 || !Number.isInteger(sort)) {
@@ -48,12 +48,12 @@ export async function updateBookCategoryAction(form: FormData) {
   const description = value(form, "description_en");
   const sort = Number(value(form, "sort_order") || 0);
   const active = value(form, "is_active") === "true";
-  const parent = value(form, "parent_id") || null;
+  const parent = null;
   if (!id || !name || name.length > 100 || description.length > 500 || !Number.isInteger(sort)) redirect("/admin/book-categories?error=validation");
   if (parent === id) redirect("/admin/book-categories?error=parent");
   await db().query(
-    "UPDATE public.book_categories SET name_en=$1,description_en=$2,parent_id=$3,sort_order=$4,is_active=$5,updated_at=now() WHERE id=$6",
-    [name,description || null,parent,sort,active,id]
+    "UPDATE public.book_categories SET name_en=$1,description_en=$2,parent_id=NULL,sort_order=$3,is_active=$4,updated_at=now() WHERE id=$5",
+    [name,description || null,sort,active,id]
   );
   finish("updated");
 }
