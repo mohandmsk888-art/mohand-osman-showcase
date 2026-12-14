@@ -30,10 +30,8 @@ function canonical(value: string) { const key = normalize(value); return aliases
 async function readAmazonCategories(url: string): Promise<string[]> {
   const parsed = parseAmazonProductUrl(url);
   if (!parsed?.asin) return [];
-  const candidates = [parsed.url];
-  const domain = parsed.marketplace;
-  if (!candidates[0].includes("/dp/")) candidates.push(`https://www.${domain}/dp/${parsed.asin}`);
-  for (const candidate of candidates) {
+  const candidates = [parsed.url, `https://www.${parsed.marketplace}/dp/${parsed.asin}`];
+  for (const candidate of [...new Set(candidates)]) {
     try {
       const response = await fetch(candidate, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; BookCatalogBot/1.0)", "Accept-Language": "en-US,en;q=0.9" },
@@ -41,16 +39,14 @@ async function readAmazonCategories(url: string): Promise<string[]> {
       });
       if (!response.ok) continue;
       const html = await response.text();
-      const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
-      const crumbs = [...text.matchAll(/(?:Books\s*>|Books%20%26%20Textbooks[\s\S]{0,500}?)(?:<[^>]+>){0,5}\s*([^<]{2,80})/gi)]
-        .map(match => match[1].replace(/&amp;/g, "&").trim()).filter(Boolean);
-      const browse = [...html.matchAll(/(?:browse-node|node=)(?:%3A|:)?([0-9]{5,})/gi)].map(match => match[1]);
-      const labels = [...html.matchAll(/<a[^>]+href="[^"]*(?:node=|browse)[^"]*"[^>]*>([^<]{2,80})<\/a>/gi)]
-        .map(match => match[1].replace(/&amp;/g, "&").trim());
-      const combined = [...new Set([...crumbs, ...labels].filter(value => value.length < 80 && !/^\d+$/.test(value)))].slice(0, 12);
-      // BSR values and browse-node IDs are intentionally not treated as category names.
+      const breadcrumb = html.match(/<div[^>]+id=["']wayfinding-breadcrumbs_container["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1] || "";
+      const browseRoot = html.match(/<div[^>]+id=["']zg_browseRoot["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1] || "";
+      const strip = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
+      const crumbs = [...breadcrumb.matchAll(/<a[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
+      const labels = [...browseRoot.matchAll(/<a[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
+      const combined = [...new Set([...crumbs, ...labels].filter(value => value.length >= 3 && value.length < 80 && !/^\\d+$/.test(value)))].slice(0, 12);
+      // Best Sellers Rank and numeric browse-node IDs are never category labels.
       if (combined.length) return combined;
-      if (browse.length) return [];
     } catch { /* Amazon may block automated requests or vary by marketplace. */ }
   }
   return [];
