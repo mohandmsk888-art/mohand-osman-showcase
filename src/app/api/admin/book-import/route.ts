@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { parseAmazonProductUrl, verifiedAffiliateUrl } from "@/lib/affiliate";
+import { parseAmazonProductPage, verifiedAffiliateUrl } from "@/lib/affiliate";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -34,9 +34,9 @@ async function resolveAffiliate(affiliateUrl: string): Promise<{ targetUrl: stri
     signal: AbortSignal.timeout(18000),
   });
   const targetUrl = response.url;
-  const source = parseAmazonProductUrl(targetUrl);
-  if (!response.ok || !source?.asin) throw new Error("لم نتمكن من الوصول إلى صفحة المنتج من رابط العمولة. جرّب نسخ رابط العمولة الكامل من أمازون.");
   const html = (await response.text()).slice(0, 1_500_000);
+  const source = parseAmazonProductPage(targetUrl, html);
+  if (!response.ok || !source?.asin) throw new Error("لم نتمكن من تحديد صفحة المنتج النهائية من رابط العمولة. تأكد أن الرابط المختصر ما زال صالحاً على أمازون.");
   let imageUrl = imageFromHtml(html);
   if (!imageUrl) imageUrl = `https://m.media-amazon.com/images/P/${source.asin}.01._SCLZZZZZZZ_.jpg`;
   if (!(await isVerifiedImage(imageUrl))) {
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     if (section !== "books" && section !== "products") return NextResponse.json({ error: "اختر نوع المنتج." }, { status: 400 });
     if (!verifiedAffiliateUrl(affiliateUrl)) return NextResponse.json({ error: "أدخل رابط عمولة HTTPS صالحًا من أمازون." }, { status: 400 });
     const resolved = await resolveAffiliate(affiliateUrl);
-    const source = parseAmazonProductUrl(resolved.targetUrl);
+    const source = parseAmazonProductPage(resolved.targetUrl, "");
     if (!source?.asin) throw new Error("تعذر تحديد رقم المنتج من رابط العمولة.");
     return NextResponse.json({ success: true, section, asin: source.asin, marketplace: source.marketplace, imageUrl: resolved.imageUrl });
   } catch (error) {
