@@ -24,6 +24,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const affiliateBookIdentifiers = new Set(affiliateBooks.flatMap(item => [item.slug, item.asin].filter((value): value is string => Boolean(value))));
   const ownBooks = products.filter(p => {
     if (p.brand_slug !== "mohand-osman") return false;
+    // Keep own drafts visible in their own tab even if an affiliate book shares
+    // the same slug or ASIN. Deduplicate only published entries.
+    if (p.status !== "published") return true;
     const asin = p.amazon_url?.match(/(?:dp|gp\/product|product)\/([A-Z0-9]{10})/i)?.[1]?.toUpperCase();
     return !affiliateBookIdentifiers.has(p.slug) && !(asin && affiliateBookIdentifiers.has(asin));
   });
