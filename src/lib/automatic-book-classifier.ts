@@ -168,7 +168,8 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
   const fk = input.source === "own" ? "product_id" : "affiliate_product_id";
   try {
     await client.query("BEGIN");
-    await client.query(`DELETE FROM ${table} WHERE ${fk}=$1`,[input.id]);
+    await client.query(`DELETE FROM ${table} WHERE ${fk}=$1 AND category_id IN (SELECT category_id FROM public.book_category_assignment_sources WHERE source_type=$2 AND source_id=$1)`,[input.id,input.source]);
+    await client.query("DELETE FROM public.book_category_assignment_sources WHERE source_type=$1 AND source_id=$2",[input.source,input.id]);
     for (const categoryId of categoryIds) {
       await client.query(`INSERT INTO ${table} (${fk},category_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,[input.id,categoryId]);
       await client.query(
