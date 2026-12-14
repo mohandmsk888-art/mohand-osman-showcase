@@ -154,7 +154,8 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
   if (!trackingTable.rows[0]?.table_name) return {assigned:0,source:"none"};
   const amazonCategories = input.amazonUrl ? await readAmazonCategories(input.amazonUrl) : [];
   const existing = (await listBookCategories(false)).map(category => ({name_en:category.name_en,parent_name_en:category.parent_name_en}));
-  const aiSuggestions = await classifyWithAI(input,amazonCategories,existing);\n  const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input,existing);
+  const aiSuggestions = await classifyWithAI(input,amazonCategories,existing);
+  const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input,existing);
   const categoryIds: string[] = [];
   const accepted: Array<{id:string;confidence:number}> = [];
   for (const suggestion of suggestions) {
