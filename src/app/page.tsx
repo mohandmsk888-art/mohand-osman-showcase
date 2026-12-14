@@ -1,3 +1,4 @@
+// Homepage discovery: curated books and live engagement rankings.
 import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import { listPublishedProducts, type ShowcaseProduct } from "@/lib/products";
