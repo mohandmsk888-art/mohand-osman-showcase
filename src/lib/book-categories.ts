@@ -44,21 +44,31 @@ export async function listBookCategories(activeOnly = true): Promise<BookCategor
 export async function listProductBookCategoryIds(productId: string): Promise<string[]> {
   const db = getPool();
   if (!db) return [];
-  const result = await db.query(
-    "SELECT category_id FROM public.book_product_categories WHERE product_id = $1 ORDER BY category_id",
-    [productId]
-  );
-  return result.rows.map(row => String(row.category_id));
+  try {
+    const result = await db.query(
+      "SELECT category_id FROM public.book_product_categories WHERE product_id = $1 ORDER BY category_id",
+      [productId]
+    );
+    return result.rows.map(row => String(row.category_id));
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return [];
+    throw error;
+  }
 }
 
 export async function listAffiliateBookCategoryIds(affiliateProductId: string): Promise<string[]> {
   const db = getPool();
   if (!db) return [];
-  const result = await db.query(
-    "SELECT category_id FROM public.affiliate_book_categories WHERE affiliate_product_id = $1 ORDER BY category_id",
-    [affiliateProductId]
-  );
-  return result.rows.map(row => String(row.category_id));
+  try {
+    const result = await db.query(
+      "SELECT category_id FROM public.affiliate_book_categories WHERE affiliate_product_id = $1 ORDER BY category_id",
+      [affiliateProductId]
+    );
+    return result.rows.map(row => String(row.category_id));
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return [];
+    throw error;
+  }
 }
 
 export async function replaceProductBookCategories(productId: string, categoryIds: string[]): Promise<void> {
