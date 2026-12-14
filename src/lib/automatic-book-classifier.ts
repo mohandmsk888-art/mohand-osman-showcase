@@ -17,7 +17,17 @@ function db() {
 }
 const normalize = (value: string) => value.toLocaleLowerCase().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-function canonical(value: string) { return normalize(value); }
+const categoryAliases: Record<string, string> = {
+  "arts crafts coloring": "art coloring creativity",
+  "arts crafts and coloring": "art coloring creativity",
+  "personal development journals": "journals personal growth",
+  "education reference": "education learning",
+  "spirituality astrology": "astrology spirituality"
+};
+function canonical(value: string) {
+  const key = normalize(value);
+  return categoryAliases[key] || key;
+}
 
 async function readAmazonCategories(url: string): Promise<string[]> {
   const parsed = parseAmazonProductUrl(url);
@@ -71,15 +81,15 @@ function localSuggestions(input: ClassificationInput): ModelCategory[] {
   const text = normalize([input.title, input.author || "", input.description].join(" "));
   const rules: Array<{ terms: string[]; name: string }> = [
     { terms: ["sudoku", "crossword", "word search", "logic puzzle", "brain teaser", "puzzle book", "riddle"], name: "Puzzles & Brain Games" },
-    { terms: ["coloring book", "colouring book", "face chart", "drawing", "sketch", "craft"], name: "Arts, Crafts & Coloring" },
+    { terms: ["coloring book", "colouring book", "face chart", "drawing", "sketch", "craft"], name: "Art, Coloring & Creativity" },
     { terms: ["blood pressure", "blood sugar", "glucose log", "health log", "wellness", "nutrition", "medical"], name: "Health & Wellness" },
-    { terms: ["mindfulness", "meditation", "calm mind", "stress relief", "self help", "personal growth", "habits"], name: "Personal Development & Journals" },
+    { terms: ["mindfulness", "meditation", "calm mind", "stress relief", "self help", "personal growth", "habits"], name: "Journals & Personal Growth" },
     { terms: ["journal", "journaling", "diary", "notebook", "daily planner", "log book"], name: "Personal Development & Journals" },
     { terms: ["picture book", "children", "kids", "early reader", "young reader", "bedtime story"], name: "Children's Books" },
     { terms: ["fantasy", "romance", "mystery", "thriller", "fiction", "novel", "viking"], name: "Fiction & Literature" },
-    { terms: ["creative writing", "story writing", "education", "learning", "workbook", "study guide"], name: "Education & Reference" },
+    { terms: ["creative writing", "story writing", "education", "learning", "workbook", "study guide"], name: "Education & Learning" },
     { terms: ["cookbook", "recipe", "cooking", "food"], name: "Cooking & Food" },
-    { terms: ["astrology", "zodiac", "spirituality", "tarot"], name: "Spirituality & Astrology" },
+    { terms: ["astrology", "zodiac", "spirituality", "tarot"], name: "Astrology & Spirituality" },
     { terms: ["business", "entrepreneur", "finance", "investing", "money"], name: "Business & Money" },
     { terms: ["biography", "memoir", "history", "historical"], name: "History & Biography" },
     { terms: ["travel", "hiking", "outdoor", "camping"], name: "Travel & Outdoors" }
