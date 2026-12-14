@@ -77,7 +77,7 @@ async function classifyWithAI(input: ClassificationInput, amazonCategories: stri
   } catch { return []; }
 }
 
-function localSuggestions(input: ClassificationInput, _existing: Array<{name_en:string; parent_name_en:string|null}>): ModelCategory[] {
+function localSuggestions(input: ClassificationInput): ModelCategory[] {
   const text = normalize([input.title,input.author || "",input.description].join(" "));
   // Conservative, deterministic fallbacks. These narrow rules are safe enough to
   // create a missing category when the AI service is unavailable; vague matches
@@ -154,7 +154,7 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
   const amazonCategories = input.amazonUrl ? await readAmazonCategories(input.amazonUrl) : [];
   const existing = (await listBookCategories(false)).map(category => ({name_en:category.name_en,parent_name_en:category.parent_name_en}));
   const aiSuggestions = await classifyWithAI(input,amazonCategories,existing);
-  const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input,existing);
+  const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input);
   const categoryIds: string[] = [];
   const accepted: Array<{id:string;confidence:number}> = [];
   for (const suggestion of suggestions) {
