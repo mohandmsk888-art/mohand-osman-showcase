@@ -17,18 +17,54 @@ export async function POST(request: NextRequest) {
     const visitorId = typeof body.visitorId === "string" ? body.visitorId : "";
     const pathname = typeof body.pathname === "string" ? body.pathname.slice(0, 300) : "/";
     const pageView = body.pageView === true;
-    if (!/^[0-9a-f-]{36}$/i.test(visitorId) || !pathname.startsWith("/") || pathname.startsWith("//")) {
-      return NextResponse.json({ ok: false }, { status: 400 });
-    }
+    const event = body.event === "amazon_click" ? "amazon_click" : null;
+    const suppliedSlug = typeof body.bookSlug === "string" ? body.bookSlug.slice(0, 180) : "";
+    const suppliedSource = body.bookSource === "affiliate" ? "affiliate" : body.bookSource === "own" ? "own" : null;
+    if (visitorId && !/^[0-9a-f-]{36}$/i.test(visitorId)) return NextResponse.json({ ok: false }, { status: 400 });
+    if (pageView && (!pathname.startsWith("/") || pathname.startsWith("//"))) return NextResponse.json({ ok: false }, { status: 400 });
+    if (event && (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(suppliedSlug) || !suppliedSource)) return NextResponse.json({ ok: false }, { status: 400 });
     const db = getPool();
     if (!db) return NextResponse.json({ ok: false }, { status: 503 });
-    await db.query(
-      `INSERT INTO public.site_visitor_stats (visitor_id, last_seen, page_views)
-       VALUES ($1, now(), $2)
-       ON CONFLICT (visitor_id) DO UPDATE
-       SET last_seen = now(), page_views = site_visitor_stats.page_views + EXCLUDED.page_views`,
-      [visitorId, pageView ? 1 : 0],
-    );
+
+    if (pageView && visitorId) {
+      await db.query(
+        `INSERT INTO public.site_visitor_stats (visitor_id, last_seen, page_views)
+         VALUES ($1, now(), 1)
+         ON CONFLICT (visitor_id) DO UPDATE
+         SET last_seen = now(), page_views = site_visitor_stats.page_views + 1`,
+        [visitorId],
+      );
+    } else if (visitorId) {
+      await db.query("UPDATE public.site_visitor_stats SET last_seen=now() WHERE visitor_id=$1", [visitorId]);
+    }
+
+    if (event && suppliedSlug && suppliedSource) {
+      await db.query(
+        `INSERT INTO public.book_engagement_events (source_type, source_slug, event_type, visitor_id)
+         VALUES ($1,$2,$3,$4)`,
+        [suppliedSource, suppliedSlug, event, visitorId || null],
+      );
+    } else if (pageView) {
+      let match: RegExpMatchArray | null = null;
+      try {
+        const decoded = decodeURIComponent(pathname);
+        match = decoded.match(/^\/books\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/i);
+        if (match) {
+          await db.query(
+            `INSERT INTO public.book_engagement_events (source_type, source_slug, event_type, visitor_id)
+             VALUES ('own',$1,'book_view',$2)`,
+            [match[1], visitorId || null],
+          );
+        } else {
+          match = decoded.match(/^\/amazon-books\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/i);
+          if (match) await db.query(
+            `INSERT INTO public.book_engagement_events (source_type, source_slug, event_type, visitor_id)
+             VALUES ('affiliate',$1,'book_view',$2)`,
+            [match[1], visitorId || null],
+          );
+        }
+      } catch { /* A malformed path should not interrupt global visitor tracking. */ }
+    }
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
