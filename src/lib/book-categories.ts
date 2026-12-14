@@ -23,15 +23,22 @@ function getPool() {
 export async function listBookCategories(activeOnly = true): Promise<BookCategory[]> {
   const db = getPool();
   if (!db) return [];
-  const result = await db.query(
-    `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
-            p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
-       FROM public.book_categories c
-       LEFT JOIN public.book_categories p ON p.id = c.parent_id
-      ${activeOnly ? "WHERE c.is_active = true AND (p.id IS NULL OR p.is_active = true)" : ""}
-      ORDER BY COALESCE(p.sort_order, c.sort_order), p.name_en NULLS FIRST, c.sort_order, c.name_en`
-  );
-  return result.rows as BookCategory[];
+  try {
+    const result = await db.query(
+      `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
+              p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
+         FROM public.book_categories c
+         LEFT JOIN public.book_categories p ON p.id = c.parent_id
+        ${activeOnly ? "WHERE c.is_active = true AND (p.id IS NULL OR p.is_active = true)" : ""}
+        ORDER BY COALESCE(p.sort_order, c.sort_order), p.name_en NULLS FIRST, c.sort_order, c.name_en`
+    );
+    return result.rows as BookCategory[];
+  } catch (error) {
+    // The category migration is intentionally separate from deployment.
+    // Keep pre-migration builds and existing pages available until it is applied.
+    if ((error as { code?: string }).code === "42P01") return [];
+    throw error;
+  }
 }
 
 export async function listProductBookCategoryIds(productId: string): Promise<string[]> {
@@ -120,16 +127,21 @@ export type BookCategoryListingItem = {
 export async function getBookCategoryBySlug(slug: string): Promise<BookCategory | null> {
   const db = getPool();
   if (!db) return null;
-  const result = await db.query(
-    `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
-            p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
-       FROM public.book_categories c
-       LEFT JOIN public.book_categories p ON p.id = c.parent_id
-      WHERE c.slug = $1 AND c.is_active = true AND (p.id IS NULL OR p.is_active = true)
-      LIMIT 1`,
-    [slug]
-  );
-  return (result.rows[0] as BookCategory | undefined) ?? null;
+  try {
+    const result = await db.query(
+      `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
+              p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
+         FROM public.book_categories c
+         LEFT JOIN public.book_categories p ON p.id = c.parent_id
+        WHERE c.slug = $1 AND c.is_active = true AND (p.id IS NULL OR p.is_active = true)
+        LIMIT 1`,
+      [slug]
+    );
+    return (result.rows[0] as BookCategory | undefined) ?? null;
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return null;
+    throw error;
+  }
 }
 
 export async function listBooksForCategory(categoryId: string): Promise<BookCategoryListingItem[]> {
