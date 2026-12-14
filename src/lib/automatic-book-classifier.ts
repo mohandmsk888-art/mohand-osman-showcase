@@ -157,3 +157,34 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
   finally { client.release(); }
   return {assigned:categoryIds.length,source:amazonCategories.length?"both":"description"};
 }
+
+export async function autoClassifyOwnBookBySlug(slug: string) {
+  const result = await db().query(
+    `SELECT p.id,p.title,COALESCE(p.title_en,'') AS title_en,p.short_description,p.short_description_en,p.amazon_url,
+            COALESCE(p.tshirt_details->>'author','') AS author
+       FROM public.products p JOIN public.brands b ON b.id=p.brand_id
+      WHERE p.slug=$1 AND p.product_type='book' AND b.slug='mohand-osman' LIMIT 1`,
+    [slug]
+  );
+  const row = result.rows[0];
+  if (!row) return {assigned:0,source:"none" as const};
+  return autoClassifyBook({source:"own",id:String(row.id),title:row.title_en || row.title,author:row.author,
+    description:[row.short_description_en,row.short_description].filter(Boolean).join("\n"),amazonUrl:row.amazon_url});
+}
+
+export async function autoClassifyAffiliateBookById(id: string) {
+  const result = await db().query(
+    "SELECT id,title,title_en,author,description,description_en,amazon_url FROM public.affiliate_products WHERE id=$1 AND section='books' LIMIT 1",
+    [id]
+  );
+  const row = result.rows[0];
+  if (!row) return {assigned:0,source:"none" as const};
+  return autoClassifyBook({source:"affiliate",id:String(row.id),title:row.title_en || row.title,author:row.author,
+    description:[row.description_en,row.description].filter(Boolean).join("\n"),amazonUrl:row.amazon_url});
+}
+
+export async function autoClassifyAffiliateBookBySlug(slug: string) {
+  const result = await db().query("SELECT id FROM public.affiliate_products WHERE slug=$1 AND section='books' LIMIT 1",[slug]);
+  if (!result.rows[0]) return {assigned:0,source:"none" as const};
+  return autoClassifyAffiliateBookById(String(result.rows[0].id));
+}
