@@ -39,12 +39,12 @@ async function readAmazonCategories(url: string): Promise<string[]> {
       });
       if (!response.ok) continue;
       const html = await response.text();
-      const breadcrumb = html.match(/<div[^>]+id=["']wayfinding-breadcrumbs_container["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1] || "";
-      const browseRoot = html.match(/<div[^>]+id=["']zg_browseRoot["'][^>]*>([\\s\\S]*?)<\\/div>/i)?.[1] || "";
-      const strip = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim();
-      const crumbs = [...breadcrumb.matchAll(/<a[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
-      const labels = [...browseRoot.matchAll(/<a[^>]*>([\\s\\S]*?)<\\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
-      const combined = [...new Set([...crumbs, ...labels].filter(value => value.length >= 3 && value.length < 80 && !/^\\d+$/.test(value)))].slice(0, 12);
+      const breadcrumb = html.match(/<div[^>]+id=["']wayfinding-breadcrumbs_container["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || "";
+      const browseRoot = html.match(/<div[^>]+id=["']zg_browseRoot["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || "";
+      const strip = (value: string) => value.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+      const crumbs = [...breadcrumb.matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
+      const labels = [...browseRoot.matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi)].map(match => strip(match[1])).filter(Boolean);
+      const combined = [...new Set([...crumbs, ...labels].filter(value => value.length >= 3 && value.length < 80 && !/^\d+$/.test(value)))].slice(0, 12);
       // Best Sellers Rank and numeric browse-node IDs are never category labels.
       if (combined.length) return combined;
     } catch { /* Amazon may block automated requests or vary by marketplace. */ }
