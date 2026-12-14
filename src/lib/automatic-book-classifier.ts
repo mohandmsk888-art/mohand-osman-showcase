@@ -82,7 +82,7 @@ async function resolveCategory(parentName: string, childName: string): Promise<s
   let categories = await listBookCategories(false);
   const find = (name: string, parentId?: string | null) => categories.find(category =>
     canonical(category.name_en) === canonical(name) && (parentId === undefined || category.parent_id === parentId));
-  let parent = find(parentName, null);
+  let parent: Awaited<ReturnType<typeof listBookCategories>>[number] | null | undefined = find(parentName, null);
   if (!parent) {
     const slug = canonical(parentName).replace(/ /g,"-").slice(0,70).replace(/-+$/,"");
     if (!slug) return null;
