@@ -90,7 +90,7 @@ function localSuggestions(input: ClassificationInput): ModelCategory[] {
 
 async function resolveMainCategory(name: string): Promise<string | null> {
   const database = db();
-  let categories = (await listBookCategories(false)).filter(category => !category.parent_id);
+  let categories = (await listBookCategories(false)).filter(category => !category.parent_id && category.is_active);
   let category = categories.find(item => canonical(item.name_en) === canonical(name));
   if (category) return category.id;
   const slug = canonical(name).replace(/ /g, "-").slice(0, 70).replace(/-+$/, "");
@@ -102,7 +102,7 @@ async function resolveMainCategory(name: string): Promise<string | null> {
     );
     const id = inserted.rows[0]?.id || (await database.query("SELECT id FROM public.book_categories WHERE slug=$1 AND parent_id IS NULL", [slug])).rows[0]?.id;
     if (!id) return null;
-    categories = (await listBookCategories(false)).filter(item => !item.parent_id);
+    categories = (await listBookCategories(false)).filter(item => !item.parent_id && item.is_active);
     category = categories.find(item => item.id === String(id));
     return category?.id || String(id);
   } catch { return null; }
@@ -123,11 +123,12 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ as
   const existing = (await listBookCategories(false)).filter(category => !category.parent_id).map(category => category.name_en);
   const aiSuggestions = await classifyWithAI(input, amazonCategories, existing);
   const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input);
-  const categoryIds: string[] = [];
+  const assignedCategories: Array<{ id: string; confidence: number }> = [];
   for (const suggestion of suggestions) {
     const id = await resolveMainCategory(suggestion.name);
-    if (id && !categoryIds.includes(id)) categoryIds.push(id);
+    if (id && !assignedCategories.some(item => item.id === id)) assignedCategories.push({ id, confidence: suggestion.confidence });
   }
+  const categoryIds = assignedCategories.map(item => item.id);
   if (!categoryIds.length) return { assigned: 0, source: "none" };
 
   const client = await db().connect();
@@ -146,7 +147,7 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ as
         `INSERT INTO public.book_category_assignment_sources (source_type,source_id,category_id,source,amazon_categories,confidence)
          VALUES ($1,$2,$3,$4,$5::text[],$6) ON CONFLICT (source_type,source_id,category_id)
          DO UPDATE SET source=EXCLUDED.source,amazon_categories=EXCLUDED.amazon_categories,confidence=EXCLUDED.confidence,updated_at=now()`,
-        [input.source, input.id, categoryId, aiSuggestions.length && amazonCategories.length ? "both" : amazonCategories.length ? "amazon" : "description", amazonCategories, suggestions.find(item => item.name === (existing.find(name => canonical(name) === canonical(item.name)) || item.name))?.confidence || 0.8]
+        [input.source, input.id, categoryId, aiSuggestions.length && amazonCategories.length ? "both" : "description", amazonCategories, assignedCategories.find(item => item.id === categoryId)?.confidence || 0.8]
       );
     }
     await client.query("COMMIT");
@@ -171,7 +172,7 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ as
       );
     }
   }
-  return { assigned: categoryIds.length, source: aiSuggestions.length && amazonCategories.length ? "both" : amazonCategories.length ? "amazon" : "description" };
+  return { assigned: categoryIds.length, source: aiSuggestions.length && amazonCategories.length ? "both" : "description" };
 }
 
 export async function autoClassifyOwnBookBySlug(slug: string) {
