@@ -5,13 +5,21 @@ import { TshirtCatalog } from "@/components/tshirt-catalog";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata() {
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ audience?: string }> }) {
   const en = (await getLocale()) === "en";
+  const params = await searchParams;
+  const audience: "men" | "women" | "children" = params.audience === "women" || params.audience === "children" ? params.audience : "men";
+  const labels = { men: en ? "Men" : "الرجال", women: en ? "Women" : "النساء", children: en ? "Children" : "الأطفال" };
+  const title = en ? `TeeLoom ${labels[audience]}’s T-shirt Collection` : `مجموعة تيشيرتات TeeLoom - ${labels[audience]}`;
+  const description = en
+    ? `Explore TeeLoom ${labels[audience].toLowerCase()}’s T-shirt designs.`
+    : `اكتشف تصاميم تيشيرتات TeeLoom لفئة ${labels[audience]}.`;
+  const canonical = audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`;
   return {
-    title: en ? "TeeLoom T-shirt Collections" : "مجموعات تيشيرتات TeeLoom",
-    description: en
-      ? "Explore TeeLoom men's, women's, and children's T-shirt designs."
-      : "اكتشف تصاميم TeeLoom للرجال والنساء والأطفال.",
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { type: "website", title, description, url: canonical }
   };
 }
 
