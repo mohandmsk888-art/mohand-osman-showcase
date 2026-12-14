@@ -47,7 +47,6 @@ export async function updateBookCategoryAction(form: FormData) {
   const description = value(form, "description_en");
   const sort = Number(value(form, "sort_order") || 0);
   const active = value(form, "is_active") === "true";
-  const parent = null;
   if (!id || !name || name.length > 100 || description.length > 500 || !Number.isInteger(sort)) redirect("/admin/book-categories?error=validation");
   await db().query(
     "UPDATE public.book_categories SET name_en=$1,description_en=$2,parent_id=NULL,sort_order=$3,is_active=$4,updated_at=now() WHERE id=$5",
