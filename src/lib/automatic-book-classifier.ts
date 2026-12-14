@@ -77,6 +77,33 @@ async function classifyWithAI(input: ClassificationInput, amazonCategories: stri
   } catch { return []; }
 }
 
+function localSuggestions(input: ClassificationInput, existing: Array<{name_en:string; parent_name_en:string|null}>): ModelCategory[] {
+  const text = normalize([input.title,input.author || "",input.description].join(" "));
+  const rules: Array<{terms:string[];parent:string;child:string}> = [
+    {terms:["sudoku"],parent:"Puzzles & Brain Games",child:"Sudoku"},
+    {terms:["logic puzzle","brain teaser","crossword","word search","puzzle"],parent:"Puzzles & Brain Games",child:"Logic Puzzles"},
+    {terms:["coloring book","colouring book"],parent:"Art, Coloring & Creativity",child:"Coloring Books"},
+    {terms:["makeup","cosmetic","face chart","beauty"],parent:"Art, Coloring & Creativity",child:"Beauty & Makeup"},
+    {terms:["cookbook","recipe","salad","cooking"],parent:"Cooking & Food",child:"Cookbooks"},
+    {terms:["blood pressure","blood sugar","glucose","health log"],parent:"Health & Wellness",child:"Health Tracking"},
+    {terms:["mindfulness","meditation","calm mind","stress relief"],parent:"Health & Wellness",child:"Mindfulness"},
+    {terms:["journal","journaling","diary"],parent:"Journals & Personal Growth",child:"Journaling"},
+    {terms:["self reflection","self-reflection","personal growth"],parent:"Journals & Personal Growth",child:"Self-Reflection"},
+    {terms:["astrology","zodiac","birth chart","natal chart"],parent:"Astrology & Spirituality",child:"Astrology Workbooks"},
+    {terms:["creative writing","story writing","write a story"],parent:"Education & Learning",child:"Creative Writing"},
+    {terms:["fantasy","dragon","viking","magic"],parent:"Fiction & Literature",child:"Fantasy"},
+    {terms:["romance","love story"],parent:"Fiction & Literature",child:"Romance"},
+    {terms:["world war ii","world war 2","wwii"],parent:"Fiction & Literature",child:"World War II Fiction"},
+    {terms:["picture book","early reader","children"],parent:"Children's Books",child:"Picture Books"}
+  ];
+  const selected = rules.find(rule => rule.terms.some(term => text.includes(normalize(term))));
+  if (!selected) return [];
+  const parentExists = existing.some(item => !item.parent_name_en && canonical(item.name_en) === canonical(selected.parent));
+  const childExists = existing.some(item => canonical(item.name_en) === canonical(selected.child) && canonical(item.parent_name_en || "") === canonical(selected.parent));
+  if (!parentExists || !childExists) return [];
+  return [{parent:selected.parent,child:selected.child,confidence:0.82}];
+}
+
 async function resolveCategory(parentName: string, childName: string): Promise<string | null> {
   const database = db();
   let categories = await listBookCategories(false);
@@ -127,7 +154,7 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
   if (!trackingTable.rows[0]?.table_name) return {assigned:0,source:"none"};
   const amazonCategories = input.amazonUrl ? await readAmazonCategories(input.amazonUrl) : [];
   const existing = (await listBookCategories(false)).map(category => ({name_en:category.name_en,parent_name_en:category.parent_name_en}));
-  const suggestions = await classifyWithAI(input,amazonCategories,existing);
+  const aiSuggestions = await classifyWithAI(input,amazonCategories,existing);\n  const suggestions = aiSuggestions.length ? aiSuggestions : localSuggestions(input,existing);
   const categoryIds: string[] = [];
   const accepted: Array<{id:string;confidence:number}> = [];
   for (const suggestion of suggestions) {
@@ -147,13 +174,13 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
         `INSERT INTO public.book_category_assignment_sources (source_type,source_id,category_id,source,amazon_categories,confidence)
          VALUES ($1,$2,$3,$4,$5::text[],$6) ON CONFLICT (source_type,source_id,category_id)
          DO UPDATE SET source=EXCLUDED.source,amazon_categories=EXCLUDED.amazon_categories,confidence=EXCLUDED.confidence,updated_at=now()`,
-        [input.source,input.id,categoryId,amazonCategories.length?"both":"description",amazonCategories,accepted.find(item=>item.id===categoryId)?.confidence || 0.8]
+        [input.source,input.id,categoryId,aiSuggestions.length && amazonCategories.length ? "both" : "description",amazonCategories,accepted.find(item=>item.id===categoryId)?.confidence || 0.8]
       );
     }
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
-  return {assigned:categoryIds.length,source:amazonCategories.length?"both":"description"};
+  return {assigned:categoryIds.length,source:aiSuggestions.length && amazonCategories.length ? "both" : "description"};
 }
 
 export async function autoClassifyOwnBookBySlug(slug: string) {
