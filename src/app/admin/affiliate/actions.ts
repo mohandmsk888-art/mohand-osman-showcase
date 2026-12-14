@@ -49,7 +49,6 @@ export async function createAffiliateProductAction(data: FormData) {
   if (!validate(input)) redirect("/admin/affiliate?error=validation");
   try { await createAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":"/admin/affiliate?error=save"); }
-  if (input.section === "books") {\n    try {\n      const seo = await generateProductSeo({slug:input.slug,title:input.title,title_en:input.titleEn || null,description:input.description,description_en:input.descriptionEn || null,category:input.category,product_type:"book",brand_slug:"amazon-affiliate",keywords:[],author:input.author});\n      await saveAffiliateProductSeo(input.slug,seo);\n    } catch (error) { console.error("Affiliate book SEO generation failed", { slug: input.slug, error }); }\n    try { await autoClassifyAffiliateBookBySlug(input.slug); } catch (error) { console.error("Affiliate book classification failed", { slug: input.slug, error }); }\n  }\n  if (input.section === "books") {
     try {
       const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
       await saveAffiliateProductSeo(input.slug, seo);
