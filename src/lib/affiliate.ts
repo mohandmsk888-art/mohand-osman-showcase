@@ -24,10 +24,39 @@ export function parseAmazonProductUrl(value: string): { url: string; asin: strin
   const supported = (["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"] as const);
   const marketplace = supported.find(item => host === item || host.endsWith("." + item));
   if (!marketplace) return null;
-  const asin = parsed.pathname.match(/\/(?:dp|gp\/product|product)\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
-    || parsed.searchParams.get("asin") || null;
+  // Amazon affiliate links can land on desktop, mobile, or legacy product paths.
+  const asin = parsed.pathname.match(/\\/(?:dp|gp\\/(?:product|aw\\/d)|product|exec\\/obidos\\/ASIN)\\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
+    || parsed.pathname.match(/\\/ASIN\\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
+    || parsed.searchParams.get("asin")
+    || parsed.searchParams.get("ASIN")
+    || null;
   return { url, asin: asin && /^[A-Z0-9]{10}$/i.test(asin) ? asin.toUpperCase() : null, marketplace };
 }
+/**
+ * Resolve product identity from the final URL or Amazon's canonical product URL.
+ * Short affiliate links may land on mobile/legacy paths or expose a canonical URL.
+ */
+export function parseAmazonProductPage(finalUrl: string, html: string) {
+  const direct = parseAmazonProductUrl(finalUrl);
+  if (direct?.asin) return direct;
+  const candidates: string[] = [];
+  for (const match of html.matchAll(/<link\\b[^>]*rel=["'][^"']*canonical[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const match of html.matchAll(/<meta\\b[^>]*(?:property|name)=["'](?:og:url|twitter:url)["'][^>]*content=["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const candidate of candidates) {
+    try {
+      const parsed = parseAmazonProductUrl(new URL(candidate, finalUrl).toString());
+      if (parsed?.asin) return parsed;
+    } catch { /* Ignore malformed metadata URLs. */ }
+  }
+  const amazonBase = parseAmazonProductUrl(finalUrl);
+  const asinValues = [...html.matchAll(/\\bdata-asin=["']([A-Z0-9]{10})["']/gi)].map(match => match[1].toUpperCase());
+  const uniqueAsins = [...new Set(asinValues)];
+  if (amazonBase && uniqueAsins.length === 1) {
+    return parseAmazonProductUrl(new URL(`/dp/${uniqueAsins[0]}`, amazonBase.url).toString());
+  }
+  return direct;
+}
+
 export function verifiedAffiliateUrl(value: string | null): string | null {
   if (!value) return null;
   try {
