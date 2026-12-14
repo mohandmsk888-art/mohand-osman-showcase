@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { normalizeTshirtColors } from "@/lib/tshirt-colors";
 import { normalizeTshirtAudience, getAdminProduct, listPublishedProductsForSeo, listAllBooksForSeo, saveProductSeo } from "@/lib/products";
 import { generateProductSeo } from "@/lib/seo-generator";
+import { autoClassifyOwnBookBySlug } from "@/lib/automatic-book-classifier";
 import { getAdminPasswordState, saveAdminPasswordHash } from "@/lib/admin-password";
 
 async function generateAndSaveProductSeo(slug: string) {
