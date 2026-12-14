@@ -115,13 +115,15 @@ export async function updateProductAction(formData: FormData) {
   }
   let seoWarning = false;
   try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
-  try { await autoClassifyOwnBookBySlug(slug); } catch (error) { console.error("Automatic book classification failed", { slug, error }); }
+  let categoryWarning = false;
+  try { const product = await getAdminProduct(slug); if (product?.product_type === "book") categoryWarning = (await autoClassifyOwnBookBySlug(slug)).assigned === 0; }
+  catch (error) { categoryWarning = true; console.error("Automatic book classification failed", { slug, error }); }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
   revalidatePath(`/tshirts/${slug}`);
   revalidatePath(`/books/${slug}`);
-  redirect(seoWarning ? "/admin?tab="+returnTab+"&updated=1&seoWarning=1" : "/admin?tab="+returnTab+"&updated=1&seoAuto=1");
+  redirect("/admin?tab="+returnTab+"&updated=1"+(seoWarning?"&seoWarning=1":"")+(categoryWarning?"&categoryWarning=1":""));
 }
 
 export async function createProductAction(formData: FormData) {
@@ -155,11 +157,12 @@ export async function createProductAction(formData: FormData) {
   }
   let seoWarning = false;
   try { await generateAndSaveProductSeo(slug); } catch { seoWarning = true; }
-  try { await autoClassifyOwnBookBySlug(slug); } catch (error) { console.error("Automatic book classification failed", { slug, error }); }
+  let categoryWarning = false;
+  if (productType === "book") { try { categoryWarning = (await autoClassifyOwnBookBySlug(slug)).assigned === 0; } catch (error) { categoryWarning = true; console.error("Automatic book classification failed", { slug, error }); } }
   revalidatePath("/admin");
   revalidatePath("/tshirts");
   revalidatePath("/books");
-  redirect(seoWarning ? "/admin?created=1&seoWarning=1" : "/admin?created=1&seoAuto=1");
+  redirect("/admin?created=1"+(seoWarning?"&seoWarning=1":"")+(categoryWarning?"&categoryWarning=1":""));
 }
 
 
