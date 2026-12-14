@@ -127,6 +127,8 @@ export async function autoClassifyBook(input: ClassificationInput): Promise<{ass
     const allowed = await db().query("SELECT id FROM public.products WHERE id=$1 AND product_type='book'",[input.id]);
     if (!allowed.rowCount) return {assigned:0,source:"none"};
   }
+  const trackingTable = await db().query("SELECT to_regclass('public.book_category_assignment_sources') AS table_name");
+  if (!trackingTable.rows[0]?.table_name) return {assigned:0,source:"none"};
   const amazonCategories = input.amazonUrl ? await readAmazonCategories(input.amazonUrl) : [];
   const existing = (await listBookCategories(false)).map(category => ({name_en:category.name_en,parent_name_en:category.parent_name_en}));
   const suggestions = await classifyWithAI(input,amazonCategories,existing);
