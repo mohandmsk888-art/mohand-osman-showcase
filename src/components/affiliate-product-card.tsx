@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { AffiliateProduct } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
 export function AffiliateProductCard({product,locale="ar"}:{product:AffiliateProduct;locale?:"ar"|"en"}) {
@@ -7,12 +8,11 @@ export function AffiliateProductCard({product,locale="ar"}:{product:AffiliatePro
   const description=en?(product.description_en||product.description):product.description;
   const isBook=product.section==="books";
   const outboundHref=`/go/amazon?url=${encodeURIComponent(href)}`;
+  const media=<div className={isBook?"flex aspect-[4/5] items-center justify-center overflow-hidden bg-[#eee2ce] p-3 text-[#1c3451]":"flex aspect-square items-center justify-center bg-[#f3f2ef] text-[#1c3451]"}>
+    {product.image_url?<img src={product.image_url} alt={title} className={isBook?"h-full w-full object-contain":"h-full w-full object-cover"}/>:<span className="px-4 text-center text-3xl font-black">{isBook?"BOOK":"AMAZON"}</span>}
+  </div>;
+  const details=<div className="p-4"><p className="text-xs text-[var(--muted)]">{product.category|| (isBook?"Amazon Books":"Amazon Products")}</p><h3 className="mt-2 font-bold">{title}</h3>{description?<p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">{description}</p>:null}<span className="mt-4 inline-block text-sm font-bold">{isBook?(en?"Explore book →":"استكشف الكتاب ←"):(en?"View on Amazon ↗":"عرض على أمازون ←")}</span></div>;
   return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
-    <a href={outboundHref} target="_blank" rel="nofollow sponsored noopener" className="block">
-      <div className={isBook?"flex aspect-[4/5] items-center justify-center overflow-hidden bg-[#eee2ce] p-3 text-[#1c3451]":"flex aspect-square items-center justify-center bg-[#f3f2ef] text-[#1c3451]"}>
-        {product.image_url?<img src={product.image_url} alt={title} className={isBook?"h-full w-full object-contain":"h-full w-full object-cover"}/>:<span className="px-4 text-center text-3xl font-black">{isBook?"BOOK":"AMAZON"}</span>}
-      </div>
-      <div className="p-4"><p className="text-xs text-[var(--muted)]">{product.category|| (isBook?"Amazon Books":"Amazon Products")}</p><h3 className="mt-2 font-bold">{title}</h3>{description?<p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">{description}</p>:null}<span className="mt-4 inline-block text-sm font-bold">{en?"View on Amazon ↗":"عرض على أمازون ←"}</span></div>
-    </a>
+    {isBook ? <Link href={"/amazon-books/"+product.slug} className="block">{media}{details}</Link> : <a href={outboundHref} target="_blank" rel="nofollow sponsored noopener" className="block">{media}{details}</a>}
   </article>;
 }
