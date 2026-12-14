@@ -162,3 +162,29 @@ export async function listBooksForCategory(categoryId: string): Promise<BookCate
     ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
   ];
 }
+export type AdminBookCategoryTarget = {
+  id: string;
+  slug: string;
+  title: string;
+  source: "own" | "affiliate";
+};
+
+export async function listAdminBookCategoryTargets(): Promise<AdminBookCategoryTarget[]> {
+  const db = getPool();
+  if (!db) return [];
+  const own = await db.query(
+    `SELECT p.id::text AS id, p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title
+       FROM public.products p JOIN public.brands b ON b.id = p.brand_id
+      WHERE p.product_type = 'book' AND b.slug = 'mohand-osman'
+      ORDER BY p.created_at DESC`
+  );
+  const affiliate = await db.query(
+    `SELECT id::text AS id, slug, COALESCE(NULLIF(title_en, ''), title) AS title
+       FROM public.affiliate_products WHERE section = 'books'
+      ORDER BY created_at DESC`
+  );
+  return [
+    ...own.rows.map(row => ({ ...row, source: "own" as const })),
+    ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
+  ];
+}
