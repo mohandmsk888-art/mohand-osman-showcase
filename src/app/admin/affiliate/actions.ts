@@ -2,6 +2,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { generateProductSeo } from "@/lib/seo-generator";
+import { saveAffiliateProductSeo } from "@/lib/affiliate";
+import { autoClassifyAffiliateBookBySlug } from "@/lib/automatic-book-classifier";
 import { createAffiliateProduct, deleteAffiliateProduct, setAffiliateProductStatus, updateAffiliateProduct, type AffiliateSection } from "@/lib/affiliate";
 
 function formText(data: FormData, key: string) { return String(data.get(key) || "").trim(); }
@@ -46,7 +49,7 @@ export async function createAffiliateProductAction(data: FormData) {
   if (!validate(input)) redirect("/admin/affiliate?error=validation");
   try { await createAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":"/admin/affiliate?error=save"); }
-  refresh(); redirect("/admin/affiliate?created=1");
+  if (input.section === "books") {\n    try {\n      const seo = await generateProductSeo({slug:input.slug,title:input.title,title_en:input.titleEn || null,description:input.description,description_en:input.descriptionEn || null,category:input.category,product_type:"book",brand_slug:"amazon-affiliate",keywords:[],author:input.author});\n      await saveAffiliateProductSeo(input.slug,seo);\n    } catch (error) { console.error("Affiliate book SEO generation failed", { slug: input.slug, error }); }\n    try { await autoClassifyAffiliateBookBySlug(input.slug); } catch (error) { console.error("Affiliate book classification failed", { slug: input.slug, error }); }\n  }\n  refresh(); redirect("/admin/affiliate?created=1");
 }
 export async function updateAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
