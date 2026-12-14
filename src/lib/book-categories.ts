@@ -78,6 +78,8 @@ export async function replaceProductBookCategories(productId: string, categoryId
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM public.book_product_categories WHERE product_id = $1", [productId]);
+    // A deliberate manual category save takes ownership of the complete selection.
+    await client.query("DELETE FROM public.book_category_assignment_sources WHERE source_type = 'own' AND source_id = $1", [productId]);
     if (categoryIds.length) {
       await client.query(
         `INSERT INTO public.book_product_categories (product_id, category_id)
@@ -105,6 +107,8 @@ export async function replaceAffiliateBookCategories(affiliateProductId: string,
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM public.affiliate_book_categories WHERE affiliate_product_id = $1", [affiliateProductId]);
+    // A deliberate manual category save takes ownership of the complete selection.
+    await client.query("DELETE FROM public.book_category_assignment_sources WHERE source_type = 'affiliate' AND source_id = $1", [affiliateProductId]);
     if (categoryIds.length) {
       await client.query(
         `INSERT INTO public.affiliate_book_categories (affiliate_product_id, category_id)
