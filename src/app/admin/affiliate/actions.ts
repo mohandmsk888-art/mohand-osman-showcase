@@ -78,7 +78,6 @@ export async function updateAffiliateProductAction(data: FormData) {
     refresh(); redirect("/admin?tab=affiliate-books&affiliateUpdated=1"+(categoryWarning?"&categoryWarning=1":""));
   }
   refresh();
-  if (input.section === "books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
   redirect("/admin/affiliate?updated=1");
 }
 export async function changeAffiliateProductStatusAction(data: FormData) {
