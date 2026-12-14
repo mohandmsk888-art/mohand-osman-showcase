@@ -175,3 +175,14 @@ export async function saveAffiliateProductSeo(slug: string, seo: ProductSeoMetad
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
+
+
+export async function getPublishedAffiliateBook(slug: string): Promise<AffiliateProduct | null> {
+  const db = getPool();
+  if (!db) return null;
+  const result = await db.query(
+    `SELECT ${columns} FROM public.affiliate_products WHERE slug=$1 AND section='books' AND status='published' LIMIT 1`,
+    [slug]
+  );
+  return (result.rows[0] as AffiliateProduct | undefined) ?? null;
+}
