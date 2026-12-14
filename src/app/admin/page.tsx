@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function generateMetadata(){return {title:(await getLocale())==="en"?"Product Management":"إدارة المنتجات"};}
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string; affiliateUpdated?: string; affiliateDeleted?: string; tab?: string; status?: string; passwordError?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ created?: string; updated?: string; error?: string; seo?: string; slug?: string; seoError?: string; seoBatchDone?: string; seoBatchError?: string; completed?: string; failed?: string; seoAuto?: string; seoWarning?: string; deleted?: string; booksSeoDone?: string; booksSeoFailed?: string; booksSeoFailedSlugs?: string; affiliateUpdated?: string; affiliateDeleted?: string; tab?: string; status?: string; passwordError?: string; categoryWarning?: string }> }) {
   const locale=await getLocale(); const en=locale==="en";
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const [products, params, stats, affiliateBooks, affiliateAmazonProducts, categoryAssignments] = await Promise.all([listAdminProducts(), searchParams, getAdminStats(), listAffiliateProducts("books", false), listAffiliateProducts("products", false), listAdminBookCategoryAssignments()]);
@@ -72,6 +72,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     </div>
     <AdminPasswordForm locale={locale} error={params.passwordError} />
     {params.deleted ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Product deleted successfully.":"تم حذف المنتج بنجاح."}</p> : null}
+    {params.categoryWarning ? <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">{en?"Automatic classification did not assign a category. Check that the Amazon public URL or description contains enough book details, then review Book Categories.":"لم يتمكن التصنيف التلقائي من إسناد تصنيف لهذا الكتاب. تأكد من أن رابط أمازون العام أو الوصف يحتوي على معلومات كافية، ثم راجع صفحة تصنيفات الكتب."}</p> : null}
     {params.affiliateUpdated ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Affiliate book details were saved.":"تم حفظ جميع تعديلات كتاب العمولة."}</p> : null}
     {params.affiliateDeleted ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Affiliate book deleted.":"تم حذف كتاب العمولة."}</p> : null}
     {params.created ? <p className="mt-6 rounded-xl bg-green-50 p-4 text-sm text-green-800">{en?"Product draft created successfully.":"تم إنشاء المنتج كمسودة بنجاح."}</p> : null}
