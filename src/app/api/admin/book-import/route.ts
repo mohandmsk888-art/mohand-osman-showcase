@@ -42,7 +42,7 @@ async function resolveAffiliate(affiliateUrl: string): Promise<{ targetUrl: stri
   if (!(await isVerifiedImage(imageUrl))) {
     throw new Error("وصلنا إلى المنتج، لكن تعذر التحقق من صورة صالحة له. لم تُنشأ مسودة.");
   }
-  return { targetUrl, imageUrl };
+  return { targetUrl: source.url, imageUrl };
 }
 
 export async function POST(request: Request) {
