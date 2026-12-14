@@ -1,0 +1,109 @@
+import { Pool } from "pg";
+
+export type BookCategory = {
+  id: string;
+  slug: string;
+  name_en: string;
+  name_ar: string | null;
+  description_en: string | null;
+  parent_id: string | null;
+  parent_slug: string | null;
+  parent_name_en: string | null;
+  sort_order: number;
+  is_active: boolean;
+};
+
+let pool: Pool | undefined;
+function getPool() {
+  if (!process.env.DATABASE_URL) return null;
+  if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
+  return pool;
+}
+
+export async function listBookCategories(activeOnly = true): Promise<BookCategory[]> {
+  const db = getPool();
+  if (!db) return [];
+  const result = await db.query(
+    `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
+            p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
+       FROM public.book_categories c
+       LEFT JOIN public.book_categories p ON p.id = c.parent_id
+      ${activeOnly ? "WHERE c.is_active = true AND (p.id IS NULL OR p.is_active = true)" : ""}
+      ORDER BY COALESCE(p.sort_order, c.sort_order), p.name_en NULLS FIRST, c.sort_order, c.name_en`
+  );
+  return result.rows as BookCategory[];
+}
+
+export async function listProductBookCategoryIds(productId: string): Promise<string[]> {
+  const db = getPool();
+  if (!db) return [];
+  const result = await db.query(
+    "SELECT category_id FROM public.book_product_categories WHERE product_id = $1 ORDER BY category_id",
+    [productId]
+  );
+  return result.rows.map(row => String(row.category_id));
+}
+
+export async function listAffiliateBookCategoryIds(affiliateProductId: string): Promise<string[]> {
+  const db = getPool();
+  if (!db) return [];
+  const result = await db.query(
+    "SELECT category_id FROM public.affiliate_book_categories WHERE affiliate_product_id = $1 ORDER BY category_id",
+    [affiliateProductId]
+  );
+  return result.rows.map(row => String(row.category_id));
+}
+
+export async function replaceProductBookCategories(productId: string, categoryIds: string[]): Promise<void> {
+  const db = getPool();
+  if (!db) throw new Error("DATABASE_URL is not configured");
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM public.book_product_categories WHERE product_id = $1", [productId]);
+    if (categoryIds.length) {
+      await client.query(
+        `INSERT INTO public.book_product_categories (product_id, category_id)
+         SELECT $1, selected.id
+           FROM public.book_categories selected
+           JOIN public.products product ON product.id = $1 AND product.product_type = 'book'
+          WHERE selected.id = ANY($2::uuid[]) AND selected.is_active = true
+         ON CONFLICT DO NOTHING`,
+        [productId, [...new Set(categoryIds)]]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function replaceAffiliateBookCategories(affiliateProductId: string, categoryIds: string[]): Promise<void> {
+  const db = getPool();
+  if (!db) throw new Error("DATABASE_URL is not configured");
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM public.affiliate_book_categories WHERE affiliate_product_id = $1", [affiliateProductId]);
+    if (categoryIds.length) {
+      await client.query(
+        `INSERT INTO public.affiliate_book_categories (affiliate_product_id, category_id)
+         SELECT product.id, selected.id
+           FROM public.affiliate_products product
+           JOIN public.book_categories selected ON selected.id = ANY($2::uuid[]) AND selected.is_active = true
+          WHERE product.id = $1 AND product.section = 'books'
+         ON CONFLICT DO NOTHING`,
+        [affiliateProductId, [...new Set(categoryIds)]]
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
