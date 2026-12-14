@@ -1,4 +1,5 @@
 "use client";
+// Include optional book metadata so outbound affiliate clicks can be measured.
 import {useEffect} from "react";
 
 function getVisitorId() {
