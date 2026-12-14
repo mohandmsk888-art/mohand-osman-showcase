@@ -143,11 +143,11 @@ export async function getBookCategoryBySlug(slug: string): Promise<BookCategory 
   if (!db) return null;
   try {
     const result = await db.query(
-      `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
-              p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
-         FROM public.book_categories c
-         LEFT JOIN public.book_categories p ON p.id = c.parent_id
-        WHERE c.slug = $1 AND c.is_active = true AND (p.id IS NULL OR p.is_active = true)
+      `SELECT root.id, root.slug, root.name_en, root.name_ar, root.description_en, root.parent_id,
+              NULL::text AS parent_slug, NULL::text AS parent_name_en, root.sort_order, root.is_active
+         FROM public.book_categories requested
+         JOIN public.book_categories root ON root.id = COALESCE(requested.parent_id, requested.id)
+        WHERE requested.slug = $1 AND requested.is_active = true AND root.is_active = true
         LIMIT 1`,
       [slug]
     );
