@@ -1,13 +1,14 @@
-import {notFound} from "next/navigation";import {getPublishedProduct} from "@/lib/products";import {amazonProductUrl} from "@/lib/amazon";import Link from "next/link";import {getLocale} from "@/lib/locale";
+import {notFound} from "next/navigation";import {getPublishedProduct} from "@/lib/products";import {amazonProductUrl} from "@/lib/amazon";import Link from "next/link";import {getLocale} from "@/lib/locale";import {seoDescription,seoTitle} from "@/lib/seo-metadata";
 export async function generateMetadata({params}:{params:Promise<{slug:string}>}) {
-  const locale=await getLocale();
-  const en=locale==="en";
   const {slug}=await params;
   const product=await getPublishedProduct(slug);
-  if(!product || product.product_type!=="book" || product.brand_slug!=="mohand-osman") return {title: en ? "Product" : "المنتج"};
-  const seo=product.seo_metadata?.[en ? "en" : "ar"];
-  const title=seo?.title || product.seo_title || (en ? (product.title_en || product.title) : product.title);
-  const description=seo?.description || product.seo_description || (en ? (product.short_description_en || product.short_description) : product.short_description);
+  if(!product || product.product_type!=="book" || product.brand_slug!=="mohand-osman") return {title:"Book"};
+  const seo=product.seo_metadata?.en;
+  const title=seoTitle(seo?.title || product.seo_title || product.title_en || product.title);
+  const description=seoDescription(
+    seo?.description || product.seo_description || product.short_description_en || product.short_description,
+    "Discover this book by Mohand Osman and explore its key details."
+  );
   const canonical = `/books/${product.slug}`;
   const image = product.image_urls[0];
   return {
