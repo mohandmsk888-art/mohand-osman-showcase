@@ -15,7 +15,16 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const columns = "id,slug,section,marketplace,asin,author,title,title_en,description,description_en,image_url,amazon_url,affiliate_url,category,subcategory,status,featured,seo_metadata";
+const columns = `p.id,p.slug,p.section,p.marketplace,p.asin,p.author,p.title,p.title_en,p.description,p.description_en,p.image_url,p.amazon_url,p.affiliate_url,
+  CASE WHEN p.section='books' THEN COALESCE(
+    (SELECT COALESCE(parent.name_en,c.name_en) FROM public.affiliate_book_categories link
+       JOIN public.book_categories c ON c.id=link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id=c.parent_id
+      WHERE link.affiliate_product_id=p.id
+      ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name_en LIMIT 1),
+    NULLIF(p.category,'')
+  ) ELSE p.category END AS category,
+  p.subcategory,p.status,p.featured,p.seo_metadata`;
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
@@ -79,7 +88,7 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
   const db = getPool(); if (!db) return [];
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
   const result = await db.query(
-    `SELECT ${columns} FROM public.affiliate_products WHERE section=$1 ${publicOnly ? "AND status='published'" : ""} ORDER BY featured DESC,created_at DESC LIMIT 120`,
+    `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`,
     [section]
   );
   return result.rows as AffiliateProduct[];
@@ -181,7 +190,7 @@ export async function getPublishedAffiliateBook(slug: string): Promise<Affiliate
   const db = getPool();
   if (!db) return null;
   const result = await db.query(
-    `SELECT ${columns} FROM public.affiliate_products WHERE slug=$1 AND section='books' AND status='published' LIMIT 1`,
+    `SELECT ${columns} FROM public.affiliate_products p WHERE p.slug=$1 AND p.section='books' AND p.status='published' LIMIT 1`,
     [slug]
   );
   return (result.rows[0] as AffiliateProduct | undefined) ?? null;
