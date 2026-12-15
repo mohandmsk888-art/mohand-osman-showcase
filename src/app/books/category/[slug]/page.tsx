@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/locale";
 import { getBookCategoryBySlug, listBooksForCategory } from "@/lib/book-categories";
+import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -9,10 +10,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const category = await getBookCategoryBySlug(slug);
   if (!category) return { title: "Book category" };
+  const title = seoTitle(category.name_en + " Books");
+  const description = seoDescription(
+    category.description_en || "",
+    `Explore ${category.name_en} books, browse selected titles, and discover new reading ideas in this category.`
+  );
   return {
-    title: category.name_en + " Books",
-    description: category.description_en || "Explore books in " + category.name_en + ".",
+    title,
+    description,
     alternates: { canonical: "/books/category/" + category.slug },
+    openGraph: { type: "website", title, description, url: "/books/category/" + category.slug },
   };
 }
 

@@ -11,9 +11,8 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<{q?:string;source?:string;sort?:string;showAll?:string}>;
 
 export async function generateMetadata() {
-  const en=(await getLocale())==="en";
-  const title=en?"Mohand Osman Books":"كتب Mohand Osman";
-  const description=en?"Explore books and works by Mohand Osman and selected Amazon books.":"تعرّف على كتب Mohand Osman والكتب المختارة من أمازون.";
+  const title="Mohand Osman Books";
+  const description="Explore books by Mohand Osman and curated Amazon selections, including journals, creative workbooks, coloring books, and more.";
   return {title,description,alternates:{canonical:"/books"},openGraph:{type:"website",title,description,url:"/books"}};
 }
 function matchesSearch(values:Array<string|null|undefined>,query:string) {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { getPublishedAffiliateBook } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
+import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const book = await getPublishedAffiliateBook(slug);
   if (!book) return { title: "Amazon book" };
-  const title = book.title_en || book.title;
-  const description = book.description_en || book.description;
-  return { title, description, alternates: { canonical: "/amazon-books/" + book.slug } };
+  const title = seoTitle(book.title_en || book.title);
+  const description = seoDescription(
+    book.description_en || book.description,
+    "Explore this book, review its details, and discover whether it fits your reading interests."
+  );
+  return {
+    title,
+    description,
+    alternates: { canonical: "/amazon-books/" + book.slug },
+    openGraph: { type: "book", title, description, url: "/amazon-books/" + book.slug },
+  };
 }
 
 export default async function AffiliateBookDetails({ params }: { params: Promise<{ slug: string }> }) {
