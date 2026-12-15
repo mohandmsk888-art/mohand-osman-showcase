@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listPublishedProducts } from "@/lib/products";
-import { listAffiliateProducts } from "@/lib/affiliate";
-import { affiliateProductsEnabled } from "@/lib/affiliate";
+import { affiliateProductsEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { listBookCategories } from "@/lib/book-categories";
 export default async function sitemap():Promise<MetadataRoute.Sitemap>{
  const base="https://mohand-osman-showcase.vercel.app";
