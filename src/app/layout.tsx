@@ -48,7 +48,7 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
   <VisitorTracker />
   <header className="border-b border-[var(--line)] bg-white/80 backdrop-blur">
    <div className="container flex min-h-[76px] flex-wrap items-center justify-between gap-4 md:flex-nowrap">
-    <div className="flex shrink-0 items-center gap-3"><Link href="/" className="shrink-0 text-lg font-black tracking-tight">MOHAND <span className="text-[var(--orange)]">OSMAN</span></Link><LiveVisitorCounter locale={locale} compact /></div>
+    <div className="flex shrink-0 items-center gap-3"><Link href="/" className="shrink-0 text-lg font-black tracking-tight">MOHAND <span className="text-[var(--orange)]">OSMAN</span></Link></div>
     <nav aria-label={en ? "Main navigation" : "التنقل الرئيسي"} className="hidden items-center gap-7 md:flex">
      <Link className="nav-link" href="/">{en ? "Home" : "الرئيسية"}</Link><Link className="nav-link" href="/tshirts">TeeLoom</Link><Link className="nav-link" href="/books">{en ? "Books" : "الكتب"}</Link><Link className="nav-link" href="/about">{en ? "About" : "عنّي"}</Link><Link className="nav-link" href="/contact">{en ? "Contact" : "تواصل"}</Link>
     </nav>
@@ -63,7 +63,7 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
     <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm"><Link href="/tshirts">TeeLoom</Link><Link href="/books">{en ? "Books" : "الكتب"}</Link><Link href="/amazon-books">Amazon Books</Link><Link href="/amazon-products">Amazon Products</Link><Link href="/about">{en ? "About" : "عنّي"}</Link><Link href="/contact">{en ? "Contact" : "تواصل"}</Link></div>
     <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--muted)]"><Link href="/legal/privacy">{en ? "Privacy" : "الخصوصية"}</Link><Link href="/legal/terms">{en ? "Terms" : "الشروط"}</Link><Link href="/legal/amazon-disclaimer">{en ? "Amazon Disclaimer" : "إخلاء مسؤولية أمازون"}</Link></div>
    </div>
-   <div className="container border-t border-[var(--line)] py-5 text-xs text-[var(--muted)]">{en ? "Both brands are owned and operated by Mohand Osman. This independent website is not affiliated with or endorsed by Amazon." : "العلامتان مملوكتان وإدارتهما بواسطة Mohand Osman. الموقع مستقل ولا يتبع أمازون أو يمثله."}</div>
+   <div className="container flex flex-col items-start justify-between gap-4 border-t border-[var(--line)] py-5 sm:flex-row sm:items-center">\n    <p className="text-xs text-[var(--muted)]">{en ? "Both brands are owned and operated by Mohand Osman. This independent website is not affiliated with or endorsed by Amazon." : "العلامتان مملوكتان وإدارتهما بواسطة Mohand Osman. الموقع مستقل ولا يتبع أمازون أو يمثله."}</p>\n    <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end"><LiveVisitorCounter locale={locale} /><Link href="/newsletter" className="text-sm font-bold text-[var(--orange)] hover:underline">{en ? "Join the newsletter" : "الاشتراك في القائمة البريدية"}</Link></div>\n   </div>
   </footer>
  </body></html>
 }
