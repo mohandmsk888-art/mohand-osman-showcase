@@ -6,14 +6,11 @@ import { TshirtCatalog } from "@/components/tshirt-catalog";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ audience?: string }> }) {
-  const en = (await getLocale()) === "en";
   const params = await searchParams;
   const audience: "men" | "women" | "children" = params.audience === "women" || params.audience === "children" ? params.audience : "men";
-  const labels = { men: en ? "Men" : "الرجال", women: en ? "Women" : "النساء", children: en ? "Children" : "الأطفال" };
-  const title = en ? `TeeLoom ${labels[audience]}’s T-shirt Collection` : `مجموعة تيشيرتات TeeLoom - ${labels[audience]}`;
-  const description = en
-    ? `Discover TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}, with product details and selected color options to explore.`
-    : `اكتشف تصاميم تيشيرتات TeeLoom لفئة ${labels[audience]}.`;
+  const labels = { men: "Men", women: "Women", children: "Children" };
+  const title = `TeeLoom ${labels[audience]}’s T-shirt Collection`;
+  const description = `Discover TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}, with product details and selected color options to explore.`;
   const canonical = audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`;
   return {
     title,
