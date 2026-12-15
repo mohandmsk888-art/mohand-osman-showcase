@@ -37,6 +37,6 @@ export default async function Home(){
  <AffiliateHomeSections books={[...affiliateFeatured,...affiliateRecent]} featuredBooks={affiliateFeatured} recentBooks={affiliateRecent} products={affiliateProducts} locale={locale}/>
  
  <section className="container pb-20"><div className="rounded-3xl bg-[#18202b] px-7 py-10 text-white md:px-12"><div className="max-w-2xl"><p className="text-sm font-bold text-[#f28b32]">{en?"Notes from my world":"رسائل من عالمي"}</p><h2 className="mt-3 text-3xl font-black">{en?"Follow new designs and books":"تابع جديد التصاميم والكتب"}</h2><p className="mt-3 leading-7 text-white/70">{en?"Subscribe for important updates only. Email subscriptions are not active until the mailing service and consent flow are configured.":"اشترك لتصلك التحديثات المهمة فقط. لن يتم تفعيل الاشتراك قبل ربط خدمة بريدية وإعداد الموافقة."}</p><Link href="/newsletter" className="btn btn-orange mt-6">{en?"Join the newsletter":"الاشتراك في القائمة البريدية"}</Link></div></div></section>
- <section className="container pb-10" aria-label={en ? "Live visitor count" : "عداد الزوار"}><div className="flex justify-center"><LiveVisitorCounter locale={locale} /></div></section>
+ <section className="container pb-14" aria-label={en ? "Live visitor count" : "عداد الزوار"}><div className="flex justify-center"><LiveVisitorCounter locale={locale} /></div></section>
  </main>;
 }

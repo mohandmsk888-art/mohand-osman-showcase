@@ -58,15 +58,15 @@ export function LiveVisitorCounter({ locale }: { locale: "ar" | "en" }) {
   const value = isLive ? activeVisitors : demoCount;
   return (
     <div
-      className="inline-flex max-w-full items-center gap-2.5 rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-green-900 shadow-sm"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-green-900 shadow-sm"
       aria-live="polite"
       aria-label={en ? `Visitors online now: ${value}. ${isLive ? "Live count" : "Demo"}` : `عدد الزوار المتواجدين الآن: ${value}. ${isLive ? "فعلي" : "تجريبي"}`}
       title={isLive ? (en ? "Live count · active in the last 5 minutes" : "عدد فعلي · زوار نشطون خلال آخر 5 دقائق") : (en ? "Demo count · not real visitors yet" : "عدد تجريبي · ليس عدد زيارات حقيقية بعد")}
     >
-      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-green-600" aria-hidden="true" />
-      <span className="text-xs font-semibold sm:text-sm">{en ? "Visitors online now" : "عدد الزوار المتواجدين الآن"}</span>
-      <strong className="text-base tabular-nums text-green-800">{value.toLocaleString(en ? "en-US" : "ar-EG")}</strong>
-      <span className="whitespace-nowrap rounded-md bg-green-100 px-2 py-1 text-[11px] font-bold text-green-800">{isLive ? (en ? "Live" : "فعلي") : (en ? "Demo" : "تجريبي")}</span>
+      <span className="h-2 w-2 shrink-0 rounded-full bg-green-600" aria-hidden="true" />
+      <span className="text-[10px] font-semibold sm:text-xs">{en ? "Visitors online now" : "عدد الزوار المتواجدين الآن"}</span>
+      <strong className="text-sm tabular-nums text-green-800">{value.toLocaleString(en ? "en-US" : "ar-EG")}</strong>
+      <span className="whitespace-nowrap rounded-md bg-green-100 px-2 py-1 text-[9px] font-bold text-green-800">{isLive ? (en ? "Live" : "فعلي") : (en ? "Demo" : "تجريبي")}</span>
     </div>
   );
 }
