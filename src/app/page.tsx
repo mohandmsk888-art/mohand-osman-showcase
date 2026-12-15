@@ -1,5 +1,6 @@
 // Homepage discovery: automatic 30-day engagement ranking plus newest additions.
 import Link from "next/link";
+import { LiveVisitorCounter } from "@/components/live-visitor-counter";
 import ProductCard from "@/components/product-card";
 import { listPublishedProducts, type ShowcaseProduct } from "@/lib/products";
 import { getLocale } from "@/lib/locale";
