@@ -2,6 +2,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { generateProductSeo } from "@/lib/seo-generator";
+import { saveAffiliateProductSeo } from "@/lib/affiliate";
+import { autoClassifyAffiliateBookBySlug } from "@/lib/automatic-book-classifier";
 import { createAffiliateProduct, deleteAffiliateProduct, setAffiliateProductStatus, updateAffiliateProduct, type AffiliateSection } from "@/lib/affiliate";
 
 function formText(data: FormData, key: string) { return String(data.get(key) || "").trim(); }
@@ -46,6 +49,15 @@ export async function createAffiliateProductAction(data: FormData) {
   if (!validate(input)) redirect("/admin/affiliate?error=validation");
   try { await createAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":"/admin/affiliate?error=save"); }
+  if (input.section === "books") {
+    try {
+      const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
+      await saveAffiliateProductSeo(input.slug, seo);
+    } catch (error) { console.error("Affiliate book SEO generation failed", { slug: input.slug, error }); }
+    let categoryWarning = false;
+    try { categoryWarning = (await autoClassifyAffiliateBookBySlug(input.slug)).assigned === 0; } catch (error) { categoryWarning = true; console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    refresh(); redirect("/admin?tab=affiliate-books&created=1"+(categoryWarning?"&categoryWarning=1":""));
+  }
   refresh(); redirect("/admin/affiliate?created=1");
 }
 export async function updateAffiliateProductAction(data: FormData) {
@@ -56,8 +68,16 @@ export async function updateAffiliateProductAction(data: FormData) {
   if (!input.id || !validate(input, false)) redirect(target + separator + "error=validation");
   try { await updateAffiliateProduct(input); }
   catch (error) { const code=(error as {code?:string})?.code; redirect(target + separator + (code==="23505"?"error=duplicate":"error=save")); }
+  if (input.section === "books") {
+    try {
+      const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
+      await saveAffiliateProductSeo(input.slug, seo);
+    } catch (error) { console.error("Affiliate book SEO regeneration failed", { slug: input.slug, error }); }
+    let categoryWarning = false;
+    try { categoryWarning = (await autoClassifyAffiliateBookBySlug(input.slug)).assigned === 0; } catch (error) { categoryWarning = true; console.error("Affiliate book classification failed", { slug: input.slug, error }); }
+    refresh(); redirect("/admin?tab=affiliate-books&affiliateUpdated=1"+(categoryWarning?"&categoryWarning=1":""));
+  }
   refresh();
-  if (input.section === "books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
   redirect("/admin/affiliate?updated=1");
 }
 export async function changeAffiliateProductStatusAction(data: FormData) {

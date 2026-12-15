@@ -8,7 +8,7 @@ function safeAmazonUrl(value:string|null):string|null {
 export default function ProductCard({product,locale="ar"}:{product:ShowcaseProduct;locale?:"ar"|"en"}){
  const isShirt=product.product_type==="tshirt";const en=locale==="en";const title=en?(product.title_en || product.title):product.title;const description=en?(product.short_description_en || product.short_description):product.short_description;
  const amazonUrl=!isShirt?safeAmazonUrl(product.amazon_url):null;
- const amazonHref=amazonUrl?"/go/amazon?url="+encodeURIComponent(amazonUrl):null;
+ const amazonHref=amazonUrl?"/go/amazon?url="+encodeURIComponent(amazonUrl)+"&bookSlug="+encodeURIComponent(product.slug)+"&bookSource=own":null;
  return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
   {isShirt ? <Link href={`/tshirts/${product.slug}`} className="block">
    <TshirtMockup designUrl={product.image_urls[0]} colors={product.tshirt_colors} locale={locale} audience={product.tshirt_audience} showOptions={false} />

@@ -24,10 +24,39 @@ export function parseAmazonProductUrl(value: string): { url: string; asin: strin
   const supported = (["amazon.com","amazon.co.uk","amazon.eg","amazon.sa","amazon.ae"] as const);
   const marketplace = supported.find(item => host === item || host.endsWith("." + item));
   if (!marketplace) return null;
-  const asin = parsed.pathname.match(/\/(?:dp|gp\/product|product)\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
-    || parsed.searchParams.get("asin") || null;
+  // Amazon affiliate links can land on desktop, mobile, or legacy product paths.
+  const asin = parsed.pathname.match(/\/(?:dp|gp\/(?:product|aw\/d)|product|exec\/obidos\/ASIN)\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
+    || parsed.pathname.match(/\/ASIN\/([A-Z0-9]{10})(?:[/?]|$)/i)?.[1]
+    || parsed.searchParams.get("asin")
+    || parsed.searchParams.get("ASIN")
+    || null;
   return { url, asin: asin && /^[A-Z0-9]{10}$/i.test(asin) ? asin.toUpperCase() : null, marketplace };
 }
+/**
+ * Resolve product identity from the final URL or Amazon's canonical product URL.
+ * Short affiliate links may land on mobile/legacy paths or expose a canonical URL.
+ */
+export function parseAmazonProductPage(finalUrl: string, html: string) {
+  const direct = parseAmazonProductUrl(finalUrl);
+  if (direct?.asin) return direct;
+  const candidates: string[] = [];
+  for (const match of html.matchAll(/<link\b[^>]*rel=["'][^"']*canonical[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const match of html.matchAll(/<meta\b[^>]*(?:property|name)=["'](?:og:url|twitter:url)["'][^>]*content=["']([^"']+)["'][^>]*>/gi)) candidates.push(match[1]);
+  for (const candidate of candidates) {
+    try {
+      const parsed = parseAmazonProductUrl(new URL(candidate, finalUrl).toString());
+      if (parsed?.asin) return parsed;
+    } catch { /* Ignore malformed metadata URLs. */ }
+  }
+  const amazonBase = parseAmazonProductUrl(finalUrl);
+  const asinValues = [...html.matchAll(/\bdata-asin=["']([A-Z0-9]{10})["']/gi)].map(match => match[1].toUpperCase());
+  const uniqueAsins = [...new Set(asinValues)];
+  if (amazonBase && uniqueAsins.length === 1) {
+    return parseAmazonProductUrl(new URL(`/dp/${uniqueAsins[0]}`, amazonBase.url).toString());
+  }
+  return direct;
+}
+
 export function verifiedAffiliateUrl(value: string | null): string | null {
   if (!value) return null;
   try {
@@ -73,7 +102,7 @@ export async function createAffiliateProduct(input: {
   await db.query(
     `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
-    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,affiliate ? null : source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 
@@ -115,7 +144,7 @@ export async function updateAffiliateProduct(input: {
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if ((input.amazonUrl && !source) || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   const result = await db.query(
-    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $11::text IS NOT NULL THEN NULL WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
+    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
     [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
@@ -136,4 +165,24 @@ export async function deleteAffiliateProduct(id: string) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const result = await db.query("DELETE FROM public.affiliate_products WHERE id=$1 RETURNING id", [id]);
   if (!result.rowCount) throw new Error("Affiliate product not found");
+}
+
+export async function saveAffiliateProductSeo(slug: string, seo: ProductSeoMetadata): Promise<void> {
+  const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
+  const result = await db.query(
+    "UPDATE public.affiliate_products SET seo_metadata=$1::jsonb,updated_at=now() WHERE slug=$2 RETURNING id",
+    [JSON.stringify(seo),slug]
+  );
+  if (!result.rowCount) throw new Error("Affiliate product not found");
+}
+
+
+export async function getPublishedAffiliateBook(slug: string): Promise<AffiliateProduct | null> {
+  const db = getPool();
+  if (!db) return null;
+  const result = await db.query(
+    `SELECT ${columns} FROM public.affiliate_products WHERE slug=$1 AND section='books' AND status='published' LIMIT 1`,
+    [slug]
+  );
+  return (result.rows[0] as AffiliateProduct | undefined) ?? null;
 }
