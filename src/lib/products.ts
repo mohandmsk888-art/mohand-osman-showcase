@@ -22,7 +22,16 @@ function getPool() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, ssl: { rejectUnauthorized: false } });
   return pool;
 }
-const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.tshirt_details,p.amazon_url,p.category,p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description,p.keywords,p.seo_metadata`;
+const fields = `p.slug,p.title,p.title_en,p.short_description,p.short_description_en,p.product_type,p.image_urls,p.tshirt_details,p.amazon_url,
+  CASE WHEN p.product_type='book' THEN COALESCE(
+    (SELECT COALESCE(parent.name_en,c.name_en) FROM public.book_product_categories link
+       JOIN public.book_categories c ON c.id=link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id=c.parent_id
+      WHERE link.product_id=p.id
+      ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name_en LIMIT 1),
+    NULLIF(p.category,'')
+  ) ELSE p.category END AS category,
+  p.featured,b.slug AS brand_slug,b.display_name AS brand_name,p.seo_title,p.seo_description,p.keywords,p.seo_metadata`;
 function normalizeSeoMetadata(value: unknown): ProductSeoMetadata | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const data = value as Record<string, unknown>;
