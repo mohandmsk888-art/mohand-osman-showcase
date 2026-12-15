@@ -4,9 +4,9 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
   const product=await getPublishedProduct(slug);
   if(!product || product.product_type!=="book" || product.brand_slug!=="mohand-osman") return {title:"Book"};
   const seo=product.seo_metadata?.en;
-  const title=seoTitle(seo?.title || product.seo_title || product.title_en || product.title);
+  const title=seoTitle(seo?.title || product.title_en || product.title);
   const description=seoDescription(
-    seo?.description || product.seo_description || product.short_description_en || product.short_description,
+    seo?.description || product.short_description_en || product.short_description,
     "Discover this book by Mohand Osman and explore its key details."
   );
   const canonical = `/books/${product.slug}`;
