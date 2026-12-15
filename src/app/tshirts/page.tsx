@@ -12,7 +12,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const labels = { men: en ? "Men" : "الرجال", women: en ? "Women" : "النساء", children: en ? "Children" : "الأطفال" };
   const title = en ? `TeeLoom ${labels[audience]}’s T-shirt Collection` : `مجموعة تيشيرتات TeeLoom - ${labels[audience]}`;
   const description = en
-    ? `Explore TeeLoom ${labels[audience].toLowerCase()}’s T-shirt designs.`
+    ? `Discover TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}, with product details and selected color options to explore.`
     : `اكتشف تصاميم تيشيرتات TeeLoom لفئة ${labels[audience]}.`;
   const canonical = audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`;
   return {
