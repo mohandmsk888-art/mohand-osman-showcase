@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { parseAmazonProductUrl, verifiedAffiliateUrl, createAffiliateImageDraft } from "@/lib/affiliate";
+import { parseAmazonProductPage, verifiedAffiliateUrl, createAffiliateImageDraft } from "@/lib/affiliate";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -29,12 +29,13 @@ export async function POST(request: Request) {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; MohandShowcaseImageImporter/1.0)" },
       signal: AbortSignal.timeout(18000),
     });
-    const source = parseAmazonProductUrl(response.url);
-    if (!response.ok || !source?.asin) return NextResponse.json({ error: "تعذر التحقق من وجهة رابط العمولة." }, { status: 422 });
+    const html = (await response.text()).slice(0, 1_500_000);
+    const source = parseAmazonProductPage(response.url, html);
+    if (!response.ok || !source?.asin) return NextResponse.json({ error: "تعذر التحقق من وجهة رابط العمولة. أعد جلب الصورة وحاول الحفظ مرة أخرى." }, { status: 422 });
     if (!(await isVerifiedImage(imageUrl))) {
       return NextResponse.json({ error: "تعذر التحقق من صورة المنتج. أعد جلب الصورة." }, { status: 422 });
     }
-    const result = await createAffiliateImageDraft({ section, affiliateUrl, resolvedAmazonUrl: response.url, imageUrl });
+    const result = await createAffiliateImageDraft({ section, affiliateUrl, resolvedAmazonUrl: source.url, imageUrl });
     return NextResponse.json({ success: true, ...result, status: "draft" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

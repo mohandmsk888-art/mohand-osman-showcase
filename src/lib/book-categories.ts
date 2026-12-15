@@ -29,7 +29,7 @@ export async function listBookCategories(activeOnly = true): Promise<BookCategor
               p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
          FROM public.book_categories c
          LEFT JOIN public.book_categories p ON p.id = c.parent_id
-        ${activeOnly ? "WHERE c.is_active = true AND (p.id IS NULL OR p.is_active = true)" : ""}
+        ${activeOnly ? "WHERE c.is_active = true AND c.parent_id IS NULL" : ""}
         ORDER BY COALESCE(p.sort_order, c.sort_order), p.name_en NULLS FIRST, c.sort_order, c.name_en`
     );
     return result.rows as BookCategory[];
@@ -46,7 +46,7 @@ export async function listProductBookCategoryIds(productId: string): Promise<str
   if (!db) return [];
   try {
     const result = await db.query(
-      "SELECT category_id FROM public.book_product_categories WHERE product_id = $1 ORDER BY category_id",
+      `SELECT DISTINCT COALESCE(parent.id, category.id) AS category_id FROM public.book_product_categories link JOIN public.book_categories category ON category.id = link.category_id LEFT JOIN public.book_categories parent ON parent.id = category.parent_id WHERE link.product_id = $1 ORDER BY category_id`,
       [productId]
     );
     return result.rows.map(row => String(row.category_id));
@@ -61,7 +61,7 @@ export async function listAffiliateBookCategoryIds(affiliateProductId: string): 
   if (!db) return [];
   try {
     const result = await db.query(
-      "SELECT category_id FROM public.affiliate_book_categories WHERE affiliate_product_id = $1 ORDER BY category_id",
+      `SELECT DISTINCT COALESCE(parent.id, category.id) AS category_id FROM public.affiliate_book_categories link JOIN public.book_categories category ON category.id = link.category_id LEFT JOIN public.book_categories parent ON parent.id = category.parent_id WHERE link.affiliate_product_id = $1 ORDER BY category_id`,
       [affiliateProductId]
     );
     return result.rows.map(row => String(row.category_id));
@@ -78,13 +78,15 @@ export async function replaceProductBookCategories(productId: string, categoryId
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM public.book_product_categories WHERE product_id = $1", [productId]);
+    // A deliberate manual category save takes ownership of the complete selection.
+    await client.query("DELETE FROM public.book_category_assignment_sources WHERE source_type = 'own' AND source_id = $1", [productId]);
     if (categoryIds.length) {
       await client.query(
         `INSERT INTO public.book_product_categories (product_id, category_id)
          SELECT $1, selected.id
            FROM public.book_categories selected
            JOIN public.products product ON product.id = $1 AND product.product_type = 'book'
-          WHERE selected.id = ANY($2::uuid[]) AND selected.is_active = true
+          WHERE selected.id = ANY($2::uuid[]) AND selected.is_active = true AND selected.parent_id IS NULL
          ON CONFLICT DO NOTHING`,
         [productId, [...new Set(categoryIds)]]
       );
@@ -105,12 +107,14 @@ export async function replaceAffiliateBookCategories(affiliateProductId: string,
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM public.affiliate_book_categories WHERE affiliate_product_id = $1", [affiliateProductId]);
+    // A deliberate manual category save takes ownership of the complete selection.
+    await client.query("DELETE FROM public.book_category_assignment_sources WHERE source_type = 'affiliate' AND source_id = $1", [affiliateProductId]);
     if (categoryIds.length) {
       await client.query(
         `INSERT INTO public.affiliate_book_categories (affiliate_product_id, category_id)
          SELECT product.id, selected.id
            FROM public.affiliate_products product
-           JOIN public.book_categories selected ON selected.id = ANY($2::uuid[]) AND selected.is_active = true
+           JOIN public.book_categories selected ON selected.id = ANY($2::uuid[]) AND selected.is_active = true AND selected.parent_id IS NULL
           WHERE product.id = $1 AND product.section = 'books'
          ON CONFLICT DO NOTHING`,
         [affiliateProductId, [...new Set(categoryIds)]]
@@ -139,11 +143,11 @@ export async function getBookCategoryBySlug(slug: string): Promise<BookCategory 
   if (!db) return null;
   try {
     const result = await db.query(
-      `SELECT c.id, c.slug, c.name_en, c.name_ar, c.description_en, c.parent_id,
-              p.slug AS parent_slug, p.name_en AS parent_name_en, c.sort_order, c.is_active
-         FROM public.book_categories c
-         LEFT JOIN public.book_categories p ON p.id = c.parent_id
-        WHERE c.slug = $1 AND c.is_active = true AND (p.id IS NULL OR p.is_active = true)
+      `SELECT root.id, root.slug, root.name_en, root.name_ar, root.description_en, root.parent_id,
+              NULL::text AS parent_slug, NULL::text AS parent_name_en, root.sort_order, root.is_active
+         FROM public.book_categories requested
+         JOIN public.book_categories root ON root.id = COALESCE(requested.parent_id, requested.id)
+        WHERE requested.slug = $1 AND requested.is_active = true AND root.is_active = true
         LIMIT 1`,
       [slug]
     );
@@ -217,4 +221,38 @@ export async function listAdminBookCategoryTargets(): Promise<AdminBookCategoryT
     ...own.rows.map(row => ({ ...row, source: "own" as const })),
     ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
   ];
+}
+
+
+export type AdminBookCategoryAssignment = {
+  source: "own" | "affiliate";
+  slug: string;
+  name_en: string;
+  parent_name_en: string | null;
+};
+
+/** Category assignments for the admin catalogue, including automatic and manual links. */
+export async function listAdminBookCategoryAssignments(): Promise<AdminBookCategoryAssignment[]> {
+  const db = getPool();
+  if (!db) return [];
+  const own = await db.query(
+    `SELECT DISTINCT 'own'::text AS source, p.slug, COALESCE(parent.name_en, c.name_en) AS name_en, NULL::text AS parent_name_en
+       FROM public.book_product_categories link
+       JOIN public.book_categories c ON c.id = link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id = c.parent_id
+       JOIN public.products p ON p.id = link.product_id
+       JOIN public.brands b ON b.id = p.brand_id
+      WHERE p.product_type = 'book' AND b.slug = 'mohand-osman'
+      ORDER BY p.slug, name_en`
+  );
+  const affiliate = await db.query(
+    `SELECT DISTINCT 'affiliate'::text AS source, p.slug, COALESCE(parent.name_en, c.name_en) AS name_en, NULL::text AS parent_name_en
+       FROM public.affiliate_book_categories link
+       JOIN public.book_categories c ON c.id = link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id = c.parent_id
+       JOIN public.affiliate_products p ON p.id = link.affiliate_product_id
+      WHERE p.section = 'books'
+      ORDER BY p.slug, name_en`
+  );
+  return [...own.rows, ...affiliate.rows] as AdminBookCategoryAssignment[];
 }
