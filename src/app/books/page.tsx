@@ -26,6 +26,10 @@ function orderBySlugs<T extends {slug:string}>(items:T[],slugs:string[]) {
   const included=new Set(ordered.map(item=>item.slug));
   return [...ordered,...items.filter(item=>!included.has(item.slug))];
 }
+function selectBySlugs<T extends {slug:string}>(items:T[],slugs:string[]) {
+  const map=new Map(items.map(item=>[item.slug,item]));
+  return slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));
+}
 
 export default async function Books({searchParams}:{searchParams:SearchParams}) {
   const locale=await getLocale(); const en=locale==="en"; const params=await searchParams;
@@ -46,8 +50,12 @@ export default async function Books({searchParams}:{searchParams:SearchParams}) 
   }
   const total=allProducts.length+allAffiliateBooks.length;
   const visibleOwn=source!=="amazon"; const visibleAmazon=source!=="own";
-  const ownFeatured=products.slice(0,5), ownRecent=products.slice(5,10), ownRemaining=showAll?products.slice(10):[];
-  const amazonFeatured=affiliateBooks.slice(0,5), amazonRecent=affiliateBooks.slice(5,10), amazonRemaining=showAll?affiliateBooks.slice(10):[];
+  const ownFeatured=sort==="title"?products.slice(0,5):selectBySlugs(products,collections.ownFeatured.map(item=>item.slug));
+  const ownRecent=sort==="title"?products.slice(5,10):selectBySlugs(products,collections.ownRecent.map(item=>item.slug));
+  const ownRemaining=showAll?(sort==="title"?products.slice(10):selectBySlugs(products,collections.ownRemaining.map(item=>item.slug))):[];
+  const amazonFeatured=sort==="title"?affiliateBooks.slice(0,5):selectBySlugs(affiliateBooks,collections.affiliateFeatured.map(item=>item.slug));
+  const amazonRecent=sort==="title"?affiliateBooks.slice(5,10):selectBySlugs(affiliateBooks,collections.affiliateRecent.map(item=>item.slug));
+  const amazonRemaining=showAll?(sort==="title"?affiliateBooks.slice(10):selectBySlugs(affiliateBooks,collections.affiliateRemaining.map(item=>item.slug))):[];
   const queryString=new URLSearchParams(); if(query)queryString.set("q",query); if(source!=="all")queryString.set("source",source); if(sort!=="recent")queryString.set("sort",sort);
   const moreQuery=new URLSearchParams(queryString); moreQuery.set("showAll","1");
   const tabHref=(value:string)=>{const next=new URLSearchParams();if(query)next.set("q",query);if(sort!=="recent")next.set("sort",sort);if(value!=="all")next.set("source",value);const suffix=next.toString();return "/books"+(suffix?"?"+suffix:"");};
