@@ -35,6 +35,7 @@ export default async function AffiliateBookDetails({ params }: { params: Promise
         <p className="kicker">AMAZON / BOOK</p>
         <h1 className="title mt-4">{title}</h1>
         {book.author ? <p className="mt-3 text-sm text-[var(--muted)]">{en ? "By " : "المؤلف: "}{book.author}</p> : null}
+        {book.category ? <p className="mt-2 text-sm text-[var(--muted)]">{en ? "Category: " : "التصنيف: "}{book.category}</p> : null}
         <p className="mt-5 leading-8 text-[var(--muted)]">{description}</p>
         {amazonHref ? <a href={amazonHref} target="_blank" rel="nofollow sponsored noopener" className="btn btn-dark mt-8">{en ? "View on Amazon ↗" : "عرض الكتاب على أمازون ↗"}</a> : null}
         <p className="mt-4 text-xs text-[var(--muted)]">{en ? "As an Amazon Associate I earn from qualifying purchases." : "بصفتي مشاركًا في Amazon Associates، أكسب من عمليات الشراء المؤهلة."}</p>
