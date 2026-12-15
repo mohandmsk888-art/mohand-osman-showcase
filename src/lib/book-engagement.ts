@@ -14,15 +14,32 @@ function db() {
   if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, ssl: { rejectUnauthorized: false } });
   return pool;
 }
+
+// A daily deterministic shuffle keeps zero-engagement books rotating without
+// changing their order on every server render. Real engagement always wins.
+function dailyShuffleKey(item: BookShowcaseItem, day: string) {
+  const input = day + ":" + item.slug;
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
 function splitCollection(items: BookShowcaseItem[]) {
+  const day = new Date().toISOString().slice(0, 10);
   const byEngagement = [...items].sort((a,b) =>
     (b.clicks * 3 + b.views) - (a.clicks * 3 + a.views) ||
     b.clicks - a.clicks || b.views - a.views ||
     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
-  // Only call a book "featured by engagement" when it has real views or clicks
-  // in the 30-day window; zero-activity ties must not crowd out the newest list.
-  const featured = byEngagement.filter(item => item.views > 0 || item.clicks > 0).slice(0,5);
+  const engaged = byEngagement.filter(item => item.views > 0 || item.clicks > 0);
+  const randomFallback = items
+    .filter(item => item.views === 0 && item.clicks === 0)
+    .sort((a,b) => dailyShuffleKey(a, day) - dailyShuffleKey(b, day));
+  // Always fill up to five featured slots when at least five books exist.
+  // Books with real activity replace fallback picks immediately.
+  const featured = [...engaged.slice(0,5), ...randomFallback.slice(0, Math.max(0, 5 - Math.min(5, engaged.length)))].slice(0,5);
   const featuredKeys = new Set(featured.map(item => item.slug));
   const newest = [...items].sort((a,b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const recent = newest.filter(item => !featuredKeys.has(item.slug)).slice(0,5);
@@ -30,7 +47,7 @@ function splitCollection(items: BookShowcaseItem[]) {
   return { featured, recent, remaining: newest.filter(item => !selectedKeys.has(item.slug)) };
 }
 
-/** Rank published books by the last 30 days of engagement, then show distinct newest additions. */
+/** Rank published books by the last 30 days of engagement, filling empty featured slots with a daily shuffle. */
 export async function getBookShowcaseCollections(): Promise<BookShowcaseCollections> {
   const client = db();
   const empty: BookShowcaseCollections = { ownFeatured:[], ownRecent:[], ownRemaining:[], affiliateFeatured:[], affiliateRecent:[], affiliateRemaining:[] };
