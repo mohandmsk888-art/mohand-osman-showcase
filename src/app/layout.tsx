@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getLocale } from "@/lib/locale";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { VisitorTracker } from "@/components/visitor-tracker";
+import { LiveVisitorCounter } from "@/components/live-visitor-counter";
 
 export async function generateMetadata(): Promise<Metadata> {
  const en = (await getLocale()) === "en";
@@ -46,8 +47,8 @@ export default async function RootLayout({children}:{children:React.ReactNode}) 
   <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteStructuredData).replace(/</g, "\\u003c") }} />
   <VisitorTracker />
   <header className="border-b border-[var(--line)] bg-white/80 backdrop-blur">
-   <div className="container flex min-h-[76px] items-center justify-between gap-4">
-    <Link href="/" className="shrink-0 text-lg font-black tracking-tight">MOHAND <span className="text-[var(--orange)]">OSMAN</span></Link>
+   <div className="container flex min-h-[76px] flex-wrap items-center justify-between gap-4 md:flex-nowrap">
+    <div className="flex shrink-0 items-center gap-3"><Link href="/" className="shrink-0 text-lg font-black tracking-tight">MOHAND <span className="text-[var(--orange)]">OSMAN</span></Link><LiveVisitorCounter locale={locale} compact /></div>
     <nav aria-label={en ? "Main navigation" : "التنقل الرئيسي"} className="hidden items-center gap-7 md:flex">
      <Link className="nav-link" href="/">{en ? "Home" : "الرئيسية"}</Link><Link className="nav-link" href="/tshirts">TeeLoom</Link><Link className="nav-link" href="/books">{en ? "Books" : "الكتب"}</Link><Link className="nav-link" href="/about">{en ? "About" : "عنّي"}</Link><Link className="nav-link" href="/contact">{en ? "Contact" : "تواصل"}</Link>
     </nav>

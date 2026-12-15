@@ -23,7 +23,8 @@ export async function POST(request: NextRequest) {
     if (pageView && (!pathname.startsWith("/") || pathname.startsWith("//"))) return NextResponse.json({ok:false},{status:400});
     if (event && (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(suppliedSlug) || !suppliedSource)) return NextResponse.json({ok:false},{status:400});
     const db=getPool(); if(!db) return NextResponse.json({ok:false},{status:503});
-    if(pageView && visitorId) {
+    const isAdmin=await isAdminAuthenticated();
+    if(!isAdmin && pageView && visitorId) {
       await db.query(
         `INSERT INTO public.site_visitor_stats (visitor_id,last_seen,page_views)
          VALUES ($1,now(),1)
@@ -31,11 +32,10 @@ export async function POST(request: NextRequest) {
          SET last_seen=now(),page_views=site_visitor_stats.page_views+1`,
         [visitorId]
       );
-    } else if(visitorId) {
+    } else if(!isAdmin && visitorId) {
       await db.query("UPDATE public.site_visitor_stats SET last_seen=now() WHERE visitor_id=$1",[visitorId]);
     }
     // Keep administrator previews and manual checks out of public popularity rankings.
-    const isAdmin=await isAdminAuthenticated();
     if(!isAdmin && event && suppliedSlug && suppliedSource) {
       await db.query(
         `INSERT INTO public.book_engagement_events (source_type,source_slug,event_type,visitor_id)
