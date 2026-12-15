@@ -20,7 +20,9 @@ function splitCollection(items: BookShowcaseItem[]) {
     b.clicks - a.clicks || b.views - a.views ||
     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
-  const featured = byEngagement.slice(0,5);
+  // Only call a book "featured by engagement" when it has real views or clicks
+  // in the 30-day window; zero-activity ties must not crowd out the newest list.
+  const featured = byEngagement.filter(item => item.views > 0 || item.clicks > 0).slice(0,5);
   const featuredKeys = new Set(featured.map(item => item.slug));
   const newest = [...items].sort((a,b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const recent = newest.filter(item => !featuredKeys.has(item.slug)).slice(0,5);
