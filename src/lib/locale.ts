@@ -4,5 +4,6 @@ export type Locale = "ar" | "en";
 
 export async function getLocale(): Promise<Locale> {
   const jar = await cookies();
-  return jar.get("site_locale")?.value === "en" ? "en" : "ar";
+  // English is the default public/indexable language; visitors can still switch to Arabic.
+  return jar.get("site_locale")?.value === "ar" ? "ar" : "en";
 }

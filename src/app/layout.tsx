@@ -9,12 +9,12 @@ export async function generateMetadata(): Promise<Metadata> {
  const en = (await getLocale()) === "en";
  return {
   title: { default: en ? "Mohand Osman | A world of designs and words" : "Mohand Osman | عالم من التصاميم والكلمات", template: "%s | Mohand Osman" },
-  description: en ? "Discover TeeLoom designs and Mohand Osman books." : "اكتشف تصاميم TeeLoom وكتب Mohand Osman.",
+  description: en ? "Explore original TeeLoom T-shirt designs and discover books by Mohand Osman, bringing creative style and ideas together in one place." : "اكتشف تصاميم TeeLoom وكتب Mohand Osman.",
   metadataBase: new URL("https://mohand-osman-showcase.vercel.app"),
   verification: {
    google: "XDrkEI4jC8RL491Ddpgg0GHsDhhYfqOAJ0tN56tEHcs"
   },
-  openGraph: { type: "website", locale: en ? "en_US" : "ar_AR", title: "Mohand Osman", description: en ? "A world of designs and words" : "عالم من التصاميم والكلمات" },
+  openGraph: { type: "website", locale: en ? "en_US" : "ar_AR", title: "Mohand Osman", description: en ? "Original TeeLoom designs and books by Mohand Osman." : "عالم من التصاميم والكلمات" },
   robots: { index: true, follow: true }
  };
 }
