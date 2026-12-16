@@ -19,6 +19,15 @@ function ProductSection({items,label,title,href,emptyText,theme,locale,featuredI
 }
 function bySlug<T extends {slug:string}>(items:T[],slugs:string[]){const map=new Map(items.map(item=>[item.slug,item]));return slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));}
 
+export async function generateMetadata() {
+ const locale = await getLocale();
+ const canonical = localizedPath("/", locale);
+ return {
+  alternates: { canonical },
+  openGraph: { url: canonical },
+ };
+}
+
 export default async function Home(){
  const locale=await getLocale();const en=locale==="en";
  const [allShirts,books,affiliateBooks,affiliateProducts,bookCollections]=await Promise.all([
