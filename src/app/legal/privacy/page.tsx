@@ -1,13 +1,14 @@
-import {getLocale} from "@/lib/locale";
+import {getLocale, localizedPath} from "@/lib/locale";
 
 export async function generateMetadata(){
-  const en=(await getLocale())==="en";
+  const locale=await getLocale();
+  const en=locale==="en";
   return {
     title:en?"Privacy Policy":"سياسة الخصوصية",
     description:en
       ?"Learn how Mohand Osman Showcase uses visitor analytics, browser storage, and the private contact form, including how submitted messages are handled."
       :"تعرف على كيفية استخدام إحصائيات الزوار والتخزين في المتصفح ونموذج التواصل الخاص على موقع Mohand Osman Showcase.",
-    alternates:{canonical:"/legal/privacy"}
+    alternates:{canonical:localizedPath("/legal/privacy",locale)}
   };
 }
 
