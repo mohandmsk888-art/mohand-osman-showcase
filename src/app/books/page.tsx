@@ -3,7 +3,7 @@ import ProductCard from "@/components/product-card";
 import { AffiliateProductCard } from "@/components/affiliate-product-card";
 import { listPublishedProducts } from "@/lib/products";
 import { listAffiliateProducts } from "@/lib/affiliate";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { listBookCategories } from "@/lib/book-categories";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
 
@@ -11,9 +11,10 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<{q?:string;source?:string;sort?:string;showAll?:string}>;
 
 export async function generateMetadata() {
+  const locale = await getLocale();
   const title="Mohand Osman Books";
   const description="Explore books by Mohand Osman and curated Amazon selections, including journals, creative workbooks, coloring books, and more.";
-  return {title,description,alternates:{canonical:"/books"},openGraph:{type:"website",title,description,url:"/books"}};
+  return {title,description,alternates:{canonical:localizedPath("/books",locale)},openGraph:{type:"website",title,description,url:localizedPath("/books",locale)}};
 }
 function matchesSearch(values:Array<string|null|undefined>,query:string) {
   if(!query) return true;
