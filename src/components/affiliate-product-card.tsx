@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { AffiliateProduct } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
-import { localizedPath } from "@/lib/locale";
+import { localizedPath } from "@/lib/locale-path";
 export function AffiliateProductCard({product,locale="ar"}:{product:AffiliateProduct;locale?:"ar"|"en"}) {
   const en=locale==="en"; const href=affiliateOutboundUrl(product);
   if (!href) return null;
