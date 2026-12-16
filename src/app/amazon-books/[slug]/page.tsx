@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { getPublishedAffiliateBook } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
 import { seoDescription, seoTitle } from "@/lib/seo-metadata";
@@ -8,6 +8,7 @@ import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const locale = await getLocale();
   const { slug } = await params;
   const book = await getPublishedAffiliateBook(slug);
   if (!book) return { title: "Amazon book" };
@@ -19,8 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description,
-    alternates: { canonical: "/amazon-books/" + book.slug },
-    openGraph: { type: "book", title, description, url: "/amazon-books/" + book.slug },
+    alternates: { canonical: localizedPath("/amazon-books/" + book.slug, locale) },
+    openGraph: { type: "book", title, description, url: localizedPath("/amazon-books/" + book.slug, locale) },
   };
 }
 
