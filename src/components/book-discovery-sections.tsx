@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BookHighlightItem } from "@/lib/book-engagement";
+import { localizedPath } from "@/lib/locale";
 
 function BookRow({title,items,locale,metric}:{title:string;items:BookHighlightItem[];locale:"ar"|"en";metric?:"views"|"clicks"}) {
   if (!items.length) return null;
@@ -8,7 +9,7 @@ function BookRow({title,items,locale,metric}:{title:string;items:BookHighlightIt
     <h2 className="mb-6 text-2xl font-black">{title}</h2>
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
       {items.map(book=>{
-        const href=book.source==="own"?"/books/"+book.slug:"/amazon-books/"+book.slug;
+        const href=localizedPath(book.source==="own"?"/books/"+book.slug:"/amazon-books/"+book.slug,locale);
         const count=metric==="views"?book.views:metric==="clicks"?book.clicks:0;
         return <article key={book.source+"-"+book.slug} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
           <Link href={href} className="block">
