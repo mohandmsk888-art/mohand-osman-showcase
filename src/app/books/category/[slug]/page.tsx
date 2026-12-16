@@ -61,7 +61,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
           })}
         </div>
       ) : <p className="mt-8 text-sm text-[var(--muted)]">{en ? "No books in this category yet." : "لا توجد كتب في هذا التصنيف حاليًا."}</p>}
-      <Link href="/books" className="btn btn-outline mt-10">{en ? "Back to books" : "العودة إلى الكتب"}</Link>
+      <Link href={localizedPath("/books",locale)} className="btn btn-outline mt-10">{en ? "Back to books" : "العودة إلى الكتب"}</Link>
     </main>
   );
 }
