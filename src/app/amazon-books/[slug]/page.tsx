@@ -12,10 +12,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const book = await getPublishedAffiliateBook(slug);
   if (!book) return { title: "Amazon book" };
-  const title = seoTitle(book.title_en || book.title);
+  const en = locale === "en";
+  const title = seoTitle(en ? (book.title_en || book.title) : book.title);
   const description = seoDescription(
-    book.description_en || book.description,
-    "Explore this book, review its details, and discover whether it fits your reading interests."
+    en ? (book.description_en || book.description) : book.description,
+    en
+      ? "Explore this book, review its details, and discover whether it fits your reading interests."
+      : "استكشف هذا الكتاب وراجع تفاصيله لتعرف مدى ملاءمته لاهتماماتك في القراءة."
   );
   return {
     title,
