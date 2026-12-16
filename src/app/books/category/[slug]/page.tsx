@@ -11,10 +11,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const category = await getBookCategoryBySlug(slug);
   if (!category) return { title: "Book category" };
-  const title = seoTitle(category.name_en + " Books");
+  const en = locale === "en";
+  const categoryName = en ? category.name_en : (category.name_ar || category.name_en);
+  const title = seoTitle(en ? category.name_en + " Books" : "كتب " + categoryName);
   const description = seoDescription(
-    category.description_en || "",
-    `Explore ${category.name_en} books, browse selected titles, and discover new reading ideas in this category.`
+    en ? (category.description_en || "") : "",
+    en
+      ? `Explore ${categoryName} books, browse selected titles, and discover new reading ideas in this category.`
+      : `استكشف الكتب في تصنيف ${categoryName} وتعرّف على عناوين مختارة وأفكار جديدة للقراءة.`
   );
   return {
     title,
@@ -37,9 +41,9 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
         <Link href={localizedPath("/books",locale)}>{en ? "Books" : "الكتب"}</Link>
         <span>/</span>
-        <span>{category.name_en}</span>
+        <span>{categoryName}</span>
       </div>
-      <h1 className="title mt-4">{category.name_en}</h1>
+      <h1 className="title mt-4">{categoryName}</h1>
       {category.description_en ? <p className="mt-4 max-w-2xl leading-8 text-[var(--muted)]">{category.description_en}</p> : null}
       {items.length ? (
         <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
