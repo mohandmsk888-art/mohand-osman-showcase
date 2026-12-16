@@ -24,7 +24,6 @@ export async function generateMetadata() {
  const canonical = localizedPath("/", locale);
  return {
   alternates: { canonical },
-  openGraph: { url: canonical },
  };
 }
 
