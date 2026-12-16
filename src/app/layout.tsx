@@ -6,14 +6,20 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { VisitorTracker } from "@/components/visitor-tracker";
 
 export async function generateMetadata(): Promise<Metadata> {
+ const locale = await getLocale();
+ const en = locale === "en";
+ const title = en ? "Mohand Osman | A world of designs and words" : "Mohand Osman | عالم من التصاميم والكلمات";
+ const description = en
+  ? "Explore original TeeLoom T-shirt designs and discover books by Mohand Osman, bringing creative style and ideas together in one place."
+  : "اكتشف تصاميم TeeLoom الأصلية والكتب التي يقدمها Mohand Osman، في مساحة تجمع بين الأسلوب الإبداعي والأفكار.";
  return {
-  title: { default: "Mohand Osman | A world of designs and words", template: "%s | Mohand Osman" },
-  description: "Explore original TeeLoom T-shirt designs and discover books by Mohand Osman, bringing creative style and ideas together in one place.",
+  title: { default: title, template: "%s | Mohand Osman" },
+  description,
   metadataBase: new URL("https://mohand-osman-showcase.vercel.app"),
   verification: {
    google: "XDrkEI4jC8RL491Ddpgg0GHsDhhYfqOAJ0tN56tEHcs"
   },
-  openGraph: { type: "website", locale: "en_US", title: "Mohand Osman", description: "Original TeeLoom designs and books by Mohand Osman." },
+  openGraph: { type: "website", locale: en ? "en_US" : "ar_EG", title: "Mohand Osman", description },
   robots: { index: true, follow: true }
  };
 }
