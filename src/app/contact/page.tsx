@@ -50,7 +50,7 @@ export default async function Contact() {
             : "موقع Mohand Osman Showcase هو موقع مستقل لعرض المنتجات. لا يبيع المنتجات مباشرة، ولا يستقبل الطلبات أو يعالج المدفوعات أو يرتب الشحن أو يدير عمليات الإرجاع. للاستفسار عن طلب أو شحن أو سعر حالي أو توفر منتج أو دفع أو إرجاع، يرجى التواصل مع خدمة عملاء Amazon أو المتجر الظاهر في صفحة المنتج."}
         </p>
       </section>
-      <Link href="/" className="mt-8 inline-block text-sm underline">
+      <Link href={localizedPath("/", locale)} className="mt-8 inline-block text-sm underline">
         {en ? "Back to home" : "العودة إلى الرئيسية"}
       </Link>
     </main>
