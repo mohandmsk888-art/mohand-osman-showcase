@@ -35,7 +35,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
     <main className="container section">
       <p className="kicker">BOOKS / CATEGORY</p>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-[var(--muted)]">
-        <Link href="/books">{en ? "Books" : "الكتب"}</Link>
+        <Link href={localizedPath("/books",locale)}>{en ? "Books" : "الكتب"}</Link>
         <span>/</span>
         <span>{category.name_en}</span>
       </div>
@@ -44,7 +44,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
       {items.length ? (
         <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
           {items.map(book => {
-            const href = book.source === "own" ? "/books/" + book.slug : "/amazon-books/" + book.slug;
+            const href = localizedPath(book.source === "own" ? "/books/" + book.slug : "/amazon-books/" + book.slug,locale);
             return <article key={book.source + "-" + book.slug} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
               <Link href={href} className="block">
                 <div className="flex aspect-[4/5] items-center justify-center overflow-hidden bg-[#eee2ce] p-3">
