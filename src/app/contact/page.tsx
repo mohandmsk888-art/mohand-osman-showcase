@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { ContactMessageForm } from "@/components/contact-message-form";
 
 export async function generateMetadata() {
-  const en = (await getLocale()) === "en";
+  const locale = await getLocale();
+  const en = locale === "en";
   return {
     title: en ? "Contact Mohand Osman" : "تواصل مع Mohand Osman",
     description: en
       ? "Contact Mohand Osman about TeeLoom designs, books, website questions, or creative collaboration."
       : "تواصل مع Mohand Osman بشأن تصاميم TeeLoom والكتب والاستفسارات حول الموقع أو التعاون الإبداعي.",
-    alternates: { canonical: "/contact" },
+    alternates: { canonical: localizedPath("/contact", locale) },
   };
 }
 
