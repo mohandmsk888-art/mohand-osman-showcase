@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listPublishedProducts } from "@/lib/products";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { TshirtCatalog } from "@/components/tshirt-catalog";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const labels = { men: "Men", women: "Women", children: "Children" };
   const title = `TeeLoom ${labels[audience]}’s T-shirt Collection`;
   const description = `Explore TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}. Browse individual designs, review their product details, and see the selected color options for each item.`;
-  const canonical = audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`;
+  const locale = await getLocale();
+  const canonical = localizedPath(audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`, locale);
   return {
     title,
     description,
