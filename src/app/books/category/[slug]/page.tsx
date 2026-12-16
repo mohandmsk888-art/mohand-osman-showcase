@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { getBookCategoryBySlug, listBooksForCategory } from "@/lib/book-categories";
 import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const locale = await getLocale();
   const { slug } = await params;
   const category = await getBookCategoryBySlug(slug);
   if (!category) return { title: "Book category" };
@@ -18,8 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description,
-    alternates: { canonical: "/books/category/" + category.slug },
-    openGraph: { type: "website", title, description, url: "/books/category/" + category.slug },
+    alternates: { canonical: localizedPath("/books/category/" + category.slug, locale) },
+    openGraph: { type: "website", title, description, url: localizedPath("/books/category/" + category.slug, locale) },
   };
 }
 
