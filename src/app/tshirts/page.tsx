@@ -47,7 +47,7 @@ export default async function Shirts({ searchParams }: { searchParams: Promise<{
         {(["men", "women", "children"] as const).map((item) => (
           <Link
             key={item}
-            href={item === "men" ? "/tshirts" : `/tshirts?audience=${item}`}
+            href={localizedPath(item === "men" ? "/tshirts" : `/tshirts?audience=${item}`,locale)}
             aria-current={audience === item ? "page" : undefined}
             className={`rounded-full border px-5 py-2.5 text-sm font-bold transition ${audience === item ? "border-[#202020] bg-[#202020] text-white" : "border-[var(--line)] bg-white text-[var(--ink)]"}`}
           >
