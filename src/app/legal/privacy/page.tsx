@@ -5,8 +5,8 @@ export async function generateMetadata(){
   return {
     title:en?"Privacy Policy":"سياسة الخصوصية",
     description:en
-      ?"Learn what anonymous visitor analytics and browser storage are used by the Mohand Osman Showcase website, and what information is not requested."
-      :"تعرف على استخدام إحصائيات الزوار المجهولة والتخزين في المتصفح على موقع Mohand Osman Showcase والمعلومات التي لا يطلبها الموقع.",
+      ?"Learn how Mohand Osman Showcase uses visitor analytics, browser storage, and the private contact form, including how submitted messages are handled."
+      :"تعرف على كيفية استخدام إحصائيات الزوار والتخزين في المتصفح ونموذج التواصل الخاص على موقع Mohand Osman Showcase.",
     alternates:{canonical:"/legal/privacy"}
   };
 }
@@ -18,8 +18,8 @@ export default async function Privacy(){
       <h1 className="title">{en?"Privacy Policy":"سياسة الخصوصية"}</h1>
       <p className="mt-6 leading-9 text-[var(--muted)]">
         {en
-          ?"Mohand Osman Showcase uses limited website analytics to understand general site activity and maintain a live estimate of recent visitors. The site is a product showcase; it does not ask visitors to create an account or submit personal details to browse its pages."
-          :"يستخدم موقع Mohand Osman Showcase إحصائيات محدودة لفهم نشاط الموقع بصورة عامة وعرض تقدير مباشر للزوار النشطين مؤخرًا. الموقع مخصص لعرض المنتجات، ولا يطلب من الزائر إنشاء حساب أو تقديم بيانات شخصية لمجرد تصفح صفحاته."}
+          ?"Mohand Osman Showcase uses limited website analytics to understand general site activity and maintain a live estimate of recent visitors. The site is a product showcase; visitors do not need to create an account or provide personal details to browse its pages."
+          :"يستخدم موقع Mohand Osman Showcase إحصائيات محدودة لفهم نشاط الموقع بصورة عامة وعرض تقدير مباشر للزوار النشطين مؤخرًا. الموقع مخصص لعرض المنتجات، ولا يحتاج الزائر إلى إنشاء حساب أو تقديم بيانات شخصية لمجرد تصفح صفحاته."}
       </p>
 
       <section className="mt-8">
@@ -46,11 +46,16 @@ export default async function Privacy(){
       </section>
 
       <section className="mt-8">
-        <h2 className="text-xl font-semibold">{en?"Information you choose to send":"المعلومات التي تختار إرسالها"}</h2>
+        <h2 className="text-xl font-semibold">{en?"Messages sent through the Contact form":"الرسائل المرسلة عبر نموذج التواصل"}</h2>
         <p className="mt-3 leading-8 text-[var(--muted)]">
           {en
-            ?"The Contact page opens an email addressed to the site owner. If you choose to send a message, the information in that email is provided by you and handled through your email provider. Do not send passwords, payment-card details, or other sensitive information. This website does not provide an on-site account registration or checkout form."
-            :"تفتح صفحة التواصل رسالة بريد إلكتروني موجهة إلى صاحب الموقع. إذا اخترت إرسال رسالة، فإن المعلومات الواردة فيها تقدمها أنت وتُعالج عبر مزود خدمة البريد الإلكتروني الخاص بك. لا ترسل كلمات مرور أو بيانات بطاقات دفع أو معلومات حساسة أخرى. لا يوفر الموقع تسجيل حساب أو نموذجًا لإتمام الشراء داخله."}
+            ?"If you use the Contact form, the name and message you enter are sent to this website and stored in its database so the site administrator can review and respond to your inquiry. Providing an email address is optional. If you provide one, it is stored with the message and is visible only in the authenticated administrator inbox for the purpose of replying to you; it is not displayed on public pages. Messages can be reviewed and deleted by the administrator."
+            :"إذا استخدمت نموذج التواصل، يُرسل الاسم والرسالة اللذان تدخلهما إلى الموقع ويُحفظان في قاعدة بياناته حتى يتمكن مسؤول الموقع من مراجعة استفسارك والرد عليه. إدخال البريد الإلكتروني اختياري. وإذا قدمت بريدًا إلكترونيًا، فسيُحفظ مع الرسالة ولا يظهر إلا في صندوق رسائل الإدارة المحمي بتسجيل الدخول، بغرض الرد عليك؛ ولا يُعرض في الصفحات العامة. يمكن لمسؤول الموقع مراجعة الرسائل وحذفها."}
+        </p>
+        <p className="mt-3 leading-8 text-[var(--muted)]">
+          {en
+            ?"Please do not include passwords, payment-card details, or other sensitive personal or financial information in your message. The form is intended for general questions about the website, books, TeeLoom designs, and collaboration."
+            :"يرجى عدم تضمين كلمات المرور أو بيانات بطاقات الدفع أو غيرها من المعلومات الشخصية أو المالية الحساسة في رسالتك. النموذج مخصص للاستفسارات العامة حول الموقع والكتب وتصاميم TeeLoom والتعاون."}
         </p>
       </section>
 
@@ -65,8 +70,8 @@ export default async function Privacy(){
 
       <p className="mt-8 leading-8 text-[var(--muted)]">
         {en
-          ?"For questions about this Privacy Policy or the website's handling of information, contact the site owner through the Contact page."
-          :"للاستفسارات حول سياسة الخصوصية هذه أو طريقة تعامل الموقع مع المعلومات، يرجى التواصل مع صاحب الموقع عبر صفحة التواصل."}
+          ?"For questions about this Privacy Policy or the website's handling of information, use the Contact page."
+          :"للاستفسارات حول سياسة الخصوصية هذه أو طريقة تعامل الموقع مع المعلومات، يرجى استخدام صفحة التواصل."}
       </p>
     </main>
   );
