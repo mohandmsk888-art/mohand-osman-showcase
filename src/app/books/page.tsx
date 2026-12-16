@@ -12,8 +12,11 @@ type SearchParams = Promise<{q?:string;source?:string;sort?:string;showAll?:stri
 
 export async function generateMetadata() {
   const locale = await getLocale();
-  const title="Mohand Osman Books";
-  const description="Explore books by Mohand Osman and curated Amazon selections, including journals, creative workbooks, coloring books, and more.";
+  const en = locale === "en";
+  const title = en ? "Mohand Osman Books" : "كتب Mohand Osman";
+  const description = en
+    ? "Explore books by Mohand Osman and curated Amazon selections, including journals, creative workbooks, coloring books, and more."
+    : "اكتشف كتب Mohand Osman إلى جانب مجموعة مختارة من أمازون، تشمل الدفاتر وكتب الأنشطة والتلوين والمزيد.";
   return {title,description,alternates:{canonical:localizedPath("/books",locale)},openGraph:{type:"website",title,description,url:localizedPath("/books",locale)}};
 }
 function matchesSearch(values:Array<string|null|undefined>,query:string) {
