@@ -4,11 +4,12 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
   const {slug}=await params;
   const product=await getPublishedProduct(slug);
   if(!product || product.product_type!=="book" || product.brand_slug!=="mohand-osman") return {title:"Book"};
-  const seo=product.seo_metadata?.en;
-  const title=seoTitle(seo?.title || product.title_en || product.title,43);
+  const en = locale === "en";
+  const seo=product.seo_metadata?.[locale];
+  const title=seoTitle(seo?.title || (en ? product.title_en || product.title : product.title),43);
   const description=seoDescription(
-    seo?.description || product.short_description_en || product.short_description,
-    "Discover this book by Mohand Osman and explore its key details."
+    seo?.description || (en ? product.short_description_en || product.short_description : product.short_description),
+    en ? "Discover this book by Mohand Osman and explore its key details." : "اكتشف هذا الكتاب من Mohand Osman وتعرّف على أبرز تفاصيله."
   );
   const canonical = localizedPath(`/books/${product.slug}`,locale);
   const image = product.image_urls[0];
