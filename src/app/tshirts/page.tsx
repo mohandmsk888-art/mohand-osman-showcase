@@ -71,7 +71,7 @@ export default async function Shirts({ searchParams }: { searchParams: Promise<{
             : "هذا الموقع منصة لعرض المنتجات وليس متجرًا لإتمام الشراء. تساعد صفحات المنتجات الزائر على استكشاف التصميم وخياراته؛ وعند توفر رابط لمتجر خارجي، تتم مراجعة السعر النهائي والمقاسات المتاحة والشحن والطلب لدى المتجر نفسه."}
         </p>
       </section>
-      <Link href="/" className="btn btn-outline mt-8">{en ? "Back to home" : "العودة للرئيسية"}</Link>
+      <Link href={localizedPath("/", locale)} className="btn btn-outline mt-8">{en ? "Back to home" : "العودة للرئيسية"}</Link>
     </main>
   );
 }
