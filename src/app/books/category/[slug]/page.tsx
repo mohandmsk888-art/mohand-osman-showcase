@@ -34,6 +34,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
   const { slug } = await params;
   const category = await getBookCategoryBySlug(slug);
   if (!category) notFound();
+  const categoryName = en ? category.name_en : (category.name_ar || category.name_en);
   const items = await listBooksForCategory(category.id);
   return (
     <main className="container section">
@@ -44,7 +45,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
         <span>{categoryName}</span>
       </div>
       <h1 className="title mt-4">{categoryName}</h1>
-      {category.description_en ? <p className="mt-4 max-w-2xl leading-8 text-[var(--muted)]">{category.description_en}</p> : null}
+      {en && category.description_en ? <p className="mt-4 max-w-2xl leading-8 text-[var(--muted)]">{category.description_en}</p> : null}
       {items.length ? (
         <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
           {items.map(book => {
