@@ -1,13 +1,14 @@
-import {getLocale} from "@/lib/locale";
+import {getLocale, localizedPath} from "@/lib/locale";
 
 export async function generateMetadata() {
-  const en = (await getLocale()) === "en";
+  const locale = await getLocale();
+  const en = locale === "en";
   return {
     title: en ? "TeeLoom and Book Newsletter" : "النشرة البريدية",
     description: en
       ? "Learn what to expect from occasional TeeLoom design updates, new books by Mohand Osman, and creative project news."
       : "تعرف على تحديثات تصاميم TeeLoom والكتب الجديدة والمشروعات الإبداعية التي تتناولها النشرة البريدية.",
-    alternates: { canonical: "/newsletter" },
+    alternates: { canonical: localizedPath("/newsletter", locale) },
   };
 }
 

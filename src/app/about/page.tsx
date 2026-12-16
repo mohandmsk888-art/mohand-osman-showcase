@@ -1,13 +1,14 @@
-import {getLocale} from "@/lib/locale";
+import {getLocale, localizedPath} from "@/lib/locale";
 
 export async function generateMetadata() {
-  const en = (await getLocale()) === "en";
+  const locale = await getLocale();
+  const en = locale === "en";
   return {
     title: en ? "About the Showcase" : "عن الموقع",
     description: en
       ? "Discover the two creative sides of Mohand Osman Showcase: TeeLoom T-shirt designs and books by Mohand Osman."
       : "اكتشف جانبي Mohand Osman الإبداعيين: تصاميم تيشيرتات TeeLoom والكتب التي يقدمها Mohand Osman.",
-    alternates: { canonical: "/about" },
+    alternates: { canonical: localizedPath("/about", locale) },
   };
 }
 

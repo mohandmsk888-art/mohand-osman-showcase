@@ -2,17 +2,29 @@ import type { MetadataRoute } from "next";
 import { listPublishedProducts } from "@/lib/products";
 import { affiliateProductsEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { listBookCategories } from "@/lib/book-categories";
-export default async function sitemap():Promise<MetadataRoute.Sitemap>{
- const base="https://mohand-osman-showcase.vercel.app";
- const staticPaths=["","/tshirts","/books","/amazon-books",...(affiliateProductsEnabled()?["/amazon-products"]:[]),"/about","/contact","/newsletter","/legal/privacy","/legal/terms","/legal/amazon-disclaimer"];
- const staticEntries=staticPaths.map(path=>({url:base+path,changeFrequency:"monthly" as const,priority:path===""?1:.6}));
- const [products,categories,affiliateBooks]=await Promise.all([
-  listPublishedProducts(),
-  listBookCategories(),
-  listAffiliateProducts("books"),
- ]);
- const productEntries=products.map(product=>({url:base+"/"+(product.product_type==="tshirt"?"tshirts":"books")+"/"+product.slug,changeFrequency:"weekly" as const,priority:.7}));
- const affiliateBookEntries=affiliateBooks.map(book=>({url:base+"/amazon-books/"+book.slug,changeFrequency:"weekly" as const,priority:.65}));
- const categoryEntries=categories.map(category=>({url:base+"/books/category/"+category.slug,changeFrequency:"weekly" as const,priority:.55}));
- return [...staticEntries,...productEntries,...affiliateBookEntries,...categoryEntries];
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = "https://mohand-osman-showcase.vercel.app";
+  const locales = ["en", "ar"] as const;
+  const staticPaths = [
+    "", "/tshirts", "/books", "/amazon-books",
+    ...(affiliateProductsEnabled() ? ["/amazon-products"] : []),
+    "/about", "/contact", "/newsletter", "/legal/privacy", "/legal/terms", "/legal/amazon-disclaimer",
+  ];
+  const [products, categories, affiliateBooks] = await Promise.all([
+    listPublishedProducts(), listBookCategories(), listAffiliateProducts("books"),
+  ]);
+  const localizedEntries = (path: string, priority: number) => locales.map((locale) => ({
+    url: `${base}/${locale}${path}`,
+    changeFrequency: "monthly" as const,
+    priority,
+    alternates: { languages: { en: `${base}/en${path}`, ar: `${base}/ar${path}` } },
+  }));
+  const staticEntries = staticPaths.flatMap((path) => localizedEntries(path, path === "" ? 1 : 0.6));
+  const productEntries = products.flatMap((product) => localizedEntries(
+    `/${product.product_type === "tshirt" ? "tshirts" : "books"}/${product.slug}`, 0.7,
+  ));
+  const affiliateBookEntries = affiliateBooks.flatMap((book) => localizedEntries(`/amazon-books/${book.slug}`, 0.65));
+  const categoryEntries = categories.flatMap((category) => localizedEntries(`/books/category/${category.slug}`, 0.55));
+  return [...staticEntries, ...productEntries, ...affiliateBookEntries, ...categoryEntries];
 }

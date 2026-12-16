@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { getPublishedAffiliateBook } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
 import { seoDescription, seoTitle } from "@/lib/seo-metadata";
@@ -8,19 +8,23 @@ import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const locale = await getLocale();
   const { slug } = await params;
   const book = await getPublishedAffiliateBook(slug);
   if (!book) return { title: "Amazon book" };
-  const title = seoTitle(book.title_en || book.title);
+  const en = locale === "en";
+  const title = seoTitle(en ? (book.title_en || book.title) : book.title);
   const description = seoDescription(
-    book.description_en || book.description,
-    "Explore this book, review its details, and discover whether it fits your reading interests."
+    en ? (book.description_en || book.description) : book.description,
+    en
+      ? "Explore this book, review its details, and discover whether it fits your reading interests."
+      : "استكشف هذا الكتاب وراجع تفاصيله لتعرف مدى ملاءمته لاهتماماتك في القراءة."
   );
   return {
     title,
     description,
-    alternates: { canonical: "/amazon-books/" + book.slug },
-    openGraph: { type: "book", title, description, url: "/amazon-books/" + book.slug },
+    alternates: { canonical: localizedPath("/amazon-books/" + book.slug, locale) },
+    openGraph: { type: "book", title, description, url: localizedPath("/amazon-books/" + book.slug, locale) },
   };
 }
 
@@ -36,7 +40,7 @@ export default async function AffiliateBookDetails({ params }: { params: Promise
   const amazonHref = outbound ? "/go/amazon?url=" + encodeURIComponent(outbound) + "&bookSlug=" + encodeURIComponent(book.slug) + "&bookSource=affiliate" : null;
   const isMandySalads = book.slug === "mandy-s-gourmet-salads";
   return <main className="container section">
-    <Link href="/books" className="text-sm text-[var(--muted)]">{en ? "← Back to books" : "← العودة إلى الكتب"}</Link>
+    <Link href={localizedPath("/books",locale)} className="text-sm text-[var(--muted)]">{en ? "← Back to books" : "← العودة إلى الكتب"}</Link>
     <div className="mt-8 grid gap-10 md:grid-cols-2">
       <div className="flex aspect-[2/3] items-center justify-center overflow-hidden rounded-2xl bg-[#eee2ce] p-3">
         {book.image_url ? <img src={book.image_url} alt={title} className="h-full w-full object-contain" /> : <span className="text-6xl font-black text-[#1c3451]">BOOK</span>}

@@ -1,13 +1,14 @@
-import {getLocale} from "@/lib/locale";
+import {getLocale, localizedPath} from "@/lib/locale";
 
 export async function generateMetadata(){
-  const en=(await getLocale())==="en";
+  const locale=await getLocale();
+  const en=locale==="en";
   return {
     title:en?"Terms and Conditions":"الشروط والأحكام",
     description:en
       ?"Read the terms for using this independent product showcase, including content accuracy, external retailer links, purchases, and intellectual property."
       :"اقرأ شروط استخدام موقع عرض المنتجات المستقل، بما يشمل دقة المحتوى وروابط المتاجر الخارجية والشراء والملكية الفكرية.",
-    alternates:{canonical:"/legal/terms"}
+    alternates:{canonical:localizedPath("/legal/terms",locale)}
   };
 }
 

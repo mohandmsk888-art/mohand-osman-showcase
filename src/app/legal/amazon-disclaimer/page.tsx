@@ -1,13 +1,14 @@
-import {getLocale} from "@/lib/locale";
+import {getLocale, localizedPath} from "@/lib/locale";
 
 export async function generateMetadata(){
-  const en=(await getLocale())==="en";
+  const locale=await getLocale();
+  const en=locale==="en";
   return {
     title:en?"Amazon Disclaimer":"إخلاء مسؤولية أمازون",
     description:en
       ?"Read the Amazon Associates disclosure and understand how affiliate links, retailer transactions, prices, and product information work on this independent showcase."
       :"اقرأ إفصاح Amazon Associates وتعرّف على آلية روابط العمولة ومعاملات المتجر والأسعار ومعلومات المنتجات في موقع العرض المستقل.",
-    alternates:{canonical:"/legal/amazon-disclaimer"}
+    alternates:{canonical:localizedPath("/legal/amazon-disclaimer",locale)}
   };
 }
 

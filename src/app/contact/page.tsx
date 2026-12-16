@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { ContactMessageForm } from "@/components/contact-message-form";
 
 export async function generateMetadata() {
-  const en = (await getLocale()) === "en";
+  const locale = await getLocale();
+  const en = locale === "en";
   return {
     title: en ? "Contact Mohand Osman" : "تواصل مع Mohand Osman",
     description: en
       ? "Contact Mohand Osman about TeeLoom designs, books, website questions, or creative collaboration."
       : "تواصل مع Mohand Osman بشأن تصاميم TeeLoom والكتب والاستفسارات حول الموقع أو التعاون الإبداعي.",
-    alternates: { canonical: "/contact" },
+    alternates: { canonical: localizedPath("/contact", locale) },
   };
 }
 
@@ -49,7 +50,7 @@ export default async function Contact() {
             : "موقع Mohand Osman Showcase هو موقع مستقل لعرض المنتجات. لا يبيع المنتجات مباشرة، ولا يستقبل الطلبات أو يعالج المدفوعات أو يرتب الشحن أو يدير عمليات الإرجاع. للاستفسار عن طلب أو شحن أو سعر حالي أو توفر منتج أو دفع أو إرجاع، يرجى التواصل مع خدمة عملاء Amazon أو المتجر الظاهر في صفحة المنتج."}
         </p>
       </section>
-      <Link href="/" className="mt-8 inline-block text-sm underline">
+      <Link href={localizedPath("/", locale)} className="mt-8 inline-block text-sm underline">
         {en ? "Back to home" : "العودة إلى الرئيسية"}
       </Link>
     </main>

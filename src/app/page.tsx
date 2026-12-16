@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LiveVisitorCounter } from "@/components/live-visitor-counter";
 import ProductCard from "@/components/product-card";
 import { listPublishedProducts, type ShowcaseProduct } from "@/lib/products";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { listAffiliateProducts } from "@/lib/affiliate";
 import { AffiliateHomeSections } from "@/components/affiliate-home-sections";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
@@ -19,6 +19,14 @@ function ProductSection({items,label,title,href,emptyText,theme,locale,featuredI
 }
 function bySlug<T extends {slug:string}>(items:T[],slugs:string[]){const map=new Map(items.map(item=>[item.slug,item]));return slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));}
 
+export async function generateMetadata() {
+ const locale = await getLocale();
+ const canonical = localizedPath("/", locale);
+ return {
+  alternates: { canonical },
+ };
+}
+
 export default async function Home(){
  const locale=await getLocale();const en=locale==="en";
  const [allShirts,books,affiliateBooks,affiliateProducts,bookCollections]=await Promise.all([
@@ -31,12 +39,12 @@ export default async function Home(){
  const affiliateRecent=bySlug(affiliateBooks,bookCollections.affiliateRecent.map(item=>item.slug));
  return <main>
  <section className="container py-16 md:py-24"><div className="mx-auto max-w-3xl text-center"><p className="kicker">{en?"A world of designs and words":"عالم من التصاميم والكلمات"}</p><h1 className="title mt-5">{en?<>Discover what I <span className="text-[var(--orange)]">create</span></>:<>اكتشف ما <span className="text-[var(--orange)]">أصنعه</span></>}</h1><p className="mx-auto mt-5 max-w-xl text-base leading-8 text-[var(--muted)]">{en?"Wearable designs and books that share ideas. Two independent worlds under one name.":"تصاميم أرتديها، وكتب أشارك بها أفكاري. بوابتان مستقلتان تحت اسم واحد."}</p></div>
- <div className="mt-12 grid gap-5 md:grid-cols-2"><Link href="/tshirts" className="brand-card bg-[#202020] text-white"><div><span className="text-sm font-bold text-[#f28b32]">01 / STREETWEAR</span><h2 className="mt-4 text-4xl font-black">TeeLoom</h2><p className="mt-3 text-sm text-white/70">{en?"Modern t-shirt designs with an independent spirit.":"تصاميم تيشيرتات بروح عصرية مستقلة."}</p></div><span className="font-bold text-[#f28b32]">{en?"Explore designs →":"استكشف التصاميم ←"}</span></Link><Link href="/books" className="brand-card bg-[#eee2ce] text-[#1c3451]"><div><span className="text-sm font-bold">02 / BOOKS & IDEAS</span><h2 className="mt-4 text-4xl font-black">Mohand Osman</h2><p className="mt-3 text-sm text-[#1c3451]/70">{en?"Books, ideas, and pages worth discovering.":"كتب وأفكار وصفحات تستحق الاكتشاف."}</p></div><span className="font-bold">{en?"Discover books →":"اكتشف الكتب ←"}</span></Link></div></section>
- <ProductSection items={shirts} label="TEELOOM" title={en?"From the T-shirt collection":"من عالم التيشيرتات"} href="/tshirts" emptyText={en?"TeeLoom designs will appear here once real products are added and published from the admin dashboard.":"ستظهر هنا تصاميم TeeLoom فور إضافة منتجات حقيقية ونشرها من لوحة الإدارة."} theme="shirt" locale={locale}/>
- <ProductSection items={[...ownFeatured,...ownRecent]} featuredItems={ownFeatured} recentItems={ownRecent} label="MOHAND OSMAN" title={en?"My books":"كتبي"} href="/books" emptyText={en?"Mohand Osman books will appear here once their details, covers, and verified links are published.":"ستظهر هنا كتب Mohand Osman فور إضافة بياناتها وأغلفتها وروابطها الصحيحة ونشرها."} theme="book" locale={locale}/>
+ <div className="mt-12 grid gap-5 md:grid-cols-2"><Link href={localizedPath("/tshirts", locale)} className="brand-card bg-[#202020] text-white"><div><span className="text-sm font-bold text-[#f28b32]">01 / STREETWEAR</span><h2 className="mt-4 text-4xl font-black">TeeLoom</h2><p className="mt-3 text-sm text-white/70">{en?"Modern t-shirt designs with an independent spirit.":"تصاميم تيشيرتات بروح عصرية مستقلة."}</p></div><span className="font-bold text-[#f28b32]">{en?"Explore designs →":"استكشف التصاميم ←"}</span></Link><Link href={localizedPath("/books", locale)} className="brand-card bg-[#eee2ce] text-[#1c3451]"><div><span className="text-sm font-bold">02 / BOOKS & IDEAS</span><h2 className="mt-4 text-4xl font-black">Mohand Osman</h2><p className="mt-3 text-sm text-[#1c3451]/70">{en?"Books, ideas, and pages worth discovering.":"كتب وأفكار وصفحات تستحق الاكتشاف."}</p></div><span className="font-bold">{en?"Discover books →":"اكتشف الكتب ←"}</span></Link></div></section>
+ <ProductSection items={shirts} label="TEELOOM" title={en?"From the T-shirt collection":"من عالم التيشيرتات"} href={localizedPath("/tshirts", locale)} emptyText={en?"TeeLoom designs will appear here once real products are added and published from the admin dashboard.":"ستظهر هنا تصاميم TeeLoom فور إضافة منتجات حقيقية ونشرها من لوحة الإدارة."} theme="shirt" locale={locale}/>
+ <ProductSection items={[...ownFeatured,...ownRecent]} featuredItems={ownFeatured} recentItems={ownRecent} label="MOHAND OSMAN" title={en?"My books":"كتبي"} href={localizedPath("/books", locale)} emptyText={en?"Mohand Osman books will appear here once their details, covers, and verified links are published.":"ستظهر هنا كتب Mohand Osman فور إضافة بياناتها وأغلفتها وروابطها الصحيحة ونشرها."} theme="book" locale={locale}/>
  <AffiliateHomeSections books={[...affiliateFeatured,...affiliateRecent]} featuredBooks={affiliateFeatured} recentBooks={affiliateRecent} products={affiliateProducts} locale={locale}/>
  
- <section className="container pb-20"><div className="rounded-3xl bg-[#18202b] px-7 py-10 text-white md:px-12"><div className="max-w-2xl"><p className="text-sm font-bold text-[#f28b32]">{en?"Notes from my world":"رسائل من عالمي"}</p><h2 className="mt-3 text-3xl font-black">{en?"Follow new designs and books":"تابع جديد التصاميم والكتب"}</h2><p className="mt-3 leading-7 text-white/70">{en?"Subscribe for important updates only. Email subscriptions are not active until the mailing service and consent flow are configured.":"اشترك لتصلك التحديثات المهمة فقط. لن يتم تفعيل الاشتراك قبل ربط خدمة بريدية وإعداد الموافقة."}</p><Link href="/newsletter" className="btn btn-orange mt-6">{en?"Join the newsletter":"الاشتراك في القائمة البريدية"}</Link></div></div></section>
+ <section className="container pb-20"><div className="rounded-3xl bg-[#18202b] px-7 py-10 text-white md:px-12"><div className="max-w-2xl"><p className="text-sm font-bold text-[#f28b32]">{en?"Notes from my world":"رسائل من عالمي"}</p><h2 className="mt-3 text-3xl font-black">{en?"Follow new designs and books":"تابع جديد التصاميم والكتب"}</h2><p className="mt-3 leading-7 text-white/70">{en?"Subscribe for important updates only. Email subscriptions are not active until the mailing service and consent flow are configured.":"اشترك لتصلك التحديثات المهمة فقط. لن يتم تفعيل الاشتراك قبل ربط خدمة بريدية وإعداد الموافقة."}</p><Link href={localizedPath("/newsletter", locale)} className="btn btn-orange mt-6">{en?"Join the newsletter":"الاشتراك في القائمة البريدية"}</Link></div></div></section>
  <section className="container pb-14" aria-label={en ? "Live visitor count" : "عداد الزوار"}><div className="flex justify-center"><LiveVisitorCounter locale={locale} /></div></section>
  </main>;
 }

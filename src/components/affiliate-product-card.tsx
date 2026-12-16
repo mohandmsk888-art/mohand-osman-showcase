@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AffiliateProduct } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
+import { localizedPath } from "@/lib/locale-path";
 export function AffiliateProductCard({product,locale="ar"}:{product:AffiliateProduct;locale?:"ar"|"en"}) {
   const en=locale==="en"; const href=affiliateOutboundUrl(product);
   if (!href) return null;
@@ -13,6 +14,6 @@ export function AffiliateProductCard({product,locale="ar"}:{product:AffiliatePro
   </div>;
   const details=<div className="p-4"><p className="text-xs text-[var(--muted)]">{product.category|| (isBook?"Amazon Books":"Amazon Products")}</p><h3 className="mt-2 font-bold">{title}</h3>{description?<p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">{description}</p>:null}<span className="mt-4 inline-block text-sm font-bold">{isBook?(en?"Explore book →":"استكشف الكتاب ←"):(en?"View on Amazon ↗":"عرض على أمازون ←")}</span></div>;
   return <article className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
-    {isBook ? <Link href={"/amazon-books/"+product.slug} className="block">{media}{details}</Link> : <a href={outboundHref} target="_blank" rel="nofollow sponsored noopener" className="block">{media}{details}</a>}
+    {isBook ? <Link href={localizedPath("/amazon-books/"+product.slug, locale)} className="block">{media}{details}</Link> : <a href={outboundHref} target="_blank" rel="nofollow sponsored noopener" className="block">{media}{details}</a>}
   </article>;
 }

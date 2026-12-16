@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listPublishedProducts } from "@/lib/products";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { TshirtCatalog } from "@/components/tshirt-catalog";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +8,18 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ audience?: string }> }) {
   const params = await searchParams;
   const audience: "men" | "women" | "children" = params.audience === "women" || params.audience === "children" ? params.audience : "men";
-  const labels = { men: "Men", women: "Women", children: "Children" };
-  const title = `TeeLoom ${labels[audience]}’s T-shirt Collection`;
-  const description = `Explore TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}. Browse individual designs, review their product details, and see the selected color options for each item.`;
-  const canonical = audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`;
+  const locale = await getLocale();
+  const en = locale === "en";
+  const labels = en
+    ? { men: "Men", women: "Women", children: "Children" }
+    : { men: "الرجال", women: "النساء", children: "الأطفال" };
+  const title = en
+    ? `TeeLoom ${labels[audience]}’s T-shirt Collection`
+    : `مجموعة تيشيرتات TeeLoom ${labels[audience]}`;
+  const description = en
+    ? `Explore TeeLoom T-shirt designs for ${labels[audience].toLowerCase()}. Browse individual designs, review their product details, and see the selected color options for each item.`
+    : `اكتشف تصاميم تيشيرتات TeeLoom لفئة ${labels[audience]}، وراجع تفاصيل كل تصميم وخيارات الألوان المحددة له.`;
+  const canonical = localizedPath(audience === "men" ? "/tshirts" : `/tshirts?audience=${audience}`, locale);
   return {
     title,
     description,
@@ -46,7 +54,7 @@ export default async function Shirts({ searchParams }: { searchParams: Promise<{
         {(["men", "women", "children"] as const).map((item) => (
           <Link
             key={item}
-            href={item === "men" ? "/tshirts" : `/tshirts?audience=${item}`}
+            href={localizedPath(item === "men" ? "/tshirts" : `/tshirts?audience=${item}`,locale)}
             aria-current={audience === item ? "page" : undefined}
             className={`rounded-full border px-5 py-2.5 text-sm font-bold transition ${audience === item ? "border-[#202020] bg-[#202020] text-white" : "border-[var(--line)] bg-white text-[var(--ink)]"}`}
           >
@@ -70,7 +78,7 @@ export default async function Shirts({ searchParams }: { searchParams: Promise<{
             : "هذا الموقع منصة لعرض المنتجات وليس متجرًا لإتمام الشراء. تساعد صفحات المنتجات الزائر على استكشاف التصميم وخياراته؛ وعند توفر رابط لمتجر خارجي، تتم مراجعة السعر النهائي والمقاسات المتاحة والشحن والطلب لدى المتجر نفسه."}
         </p>
       </section>
-      <Link href="/" className="btn btn-outline mt-8">{en ? "Back to home" : "العودة للرئيسية"}</Link>
+      <Link href={localizedPath("/", locale)} className="btn btn-outline mt-8">{en ? "Back to home" : "العودة للرئيسية"}</Link>
     </main>
   );
 }
