@@ -37,7 +37,7 @@ export default async function AffiliateBookDetails({ params }: { params: Promise
   const amazonHref = outbound ? "/go/amazon?url=" + encodeURIComponent(outbound) + "&bookSlug=" + encodeURIComponent(book.slug) + "&bookSource=affiliate" : null;
   const isMandySalads = book.slug === "mandy-s-gourmet-salads";
   return <main className="container section">
-    <Link href="/books" className="text-sm text-[var(--muted)]">{en ? "← Back to books" : "← العودة إلى الكتب"}</Link>
+    <Link href={localizedPath("/books",locale)} className="text-sm text-[var(--muted)]">{en ? "← Back to books" : "← العودة إلى الكتب"}</Link>
     <div className="mt-8 grid gap-10 md:grid-cols-2">
       <div className="flex aspect-[2/3] items-center justify-center overflow-hidden rounded-2xl bg-[#eee2ce] p-3">
         {book.image_url ? <img src={book.image_url} alt={title} className="h-full w-full object-contain" /> : <span className="text-6xl font-black text-[#1c3451]">BOOK</span>}
