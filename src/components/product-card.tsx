@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ShowcaseProduct } from "@/lib/products";
-import { localizedPath } from "@/lib/locale";
+import { localizedPath } from "@/lib/locale-path";
 import { TshirtMockup } from "@/components/tshirt-mockup";
 function safeAmazonUrl(value:string|null):string|null {
  if(!value)return null;
