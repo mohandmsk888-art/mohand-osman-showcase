@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { getLocale } from "@/lib/locale";
+import { getLocale, localizedPath } from "@/lib/locale";
 import { listAffiliateProducts } from "@/lib/affiliate";
 import { AffiliateProductCard } from "@/components/affiliate-product-card";
 import { listBookCategories } from "@/lib/book-categories";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
 
 export const dynamic="force-dynamic";
-export async function generateMetadata(){const en=(await getLocale())==="en";return {title:en?"Amazon Books":"كتب أمازون",description:en?"Browse a curated collection of books available on Amazon, explore titles by topic, and visit each listing for details and availability.":"تصفح مجموعة مختارة من الكتب المتاحة على أمازون، واستكشف العناوين حسب الموضوع وانتقل إلى تفاصيل كل كتاب.",alternates:{canonical:"/amazon-books"}};}
+export async function generateMetadata(){const locale=await getLocale();const en=locale==="en";return {title:en?"Amazon Books":"كتب أمازون",description:en?"Browse a curated collection of books available on Amazon, explore titles by topic, and visit each listing for details and availability.":"تصفح مجموعة مختارة من الكتب المتاحة على أمازون، واستكشف العناوين حسب الموضوع وانتقل إلى تفاصيل كل كتاب.",alternates:{canonical:localizedPath("/amazon-books",locale)}};}
 function orderBySlugs<T extends {slug:string}>(items:T[],slugs:string[]){const map=new Map(items.map(item=>[item.slug,item]));const ordered=slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));const included=new Set(ordered.map(item=>item.slug));return [...ordered,...items.filter(item=>!included.has(item.slug))];}
 function selectBySlugs<T extends {slug:string}>(items:T[],slugs:string[]){const map=new Map(items.map(item=>[item.slug,item]));return slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));}
 export default async function AmazonBooks(){
