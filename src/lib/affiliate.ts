@@ -8,7 +8,7 @@ export type AffiliateProduct = {
   id: string; slug: string; section: AffiliateSection; marketplace: AffiliateMarketplace;
   asin: string | null; author: string; title: string; title_en: string | null; description: string;
   description_en: string; image_url: string | null; amazon_url: string | null; affiliate_url: string | null;
-  category: string; subcategory: string; amazon_rating: number | null; amazon_review_count: number | null; amazon_monthly_bought: number | null; amazon_data_checked_at: string | null; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
+  category: string; subcategory: string; amazon_rating: number | null; amazon_review_count: number | null; amazon_monthly_bought: number | null; amazon_data_checked_at: string | Date | null; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
 function getPool() {
