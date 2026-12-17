@@ -102,7 +102,7 @@ export async function createAffiliateProduct(input: {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = parseAmazonProductUrl(input.amazonUrl);
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
-  if (!source || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
+  if (!source || (input.section === "products" && source.marketplace !== "amazon.com") || (input.affiliateUrl && !affiliate)) throw new Error("Amazon Products must use Amazon.com US product URLs");
   if (input.section === "books" && source.asin) {
     const existing = await db.query(
       "SELECT id FROM public.affiliate_products WHERE section=$1 AND marketplace=$2 AND asin=$3 LIMIT 1",
@@ -123,6 +123,7 @@ export async function createAffiliateImageDraft(input: { section: AffiliateSecti
   if (!verifiedAffiliateUrl(affiliateUrl)) throw new Error("Invalid affiliate URL");
   const source = parseAmazonProductUrl(input.resolvedAmazonUrl);
   if (!source?.asin) throw new Error("Could not resolve Amazon product ASIN");
+  if (input.section === "products" && source.marketplace !== "amazon.com") throw new Error("Amazon Products must use Amazon.com US product URLs");
   if (!input.imageUrl.startsWith("https://")) throw new Error("Invalid product image");
   if (input.section === "books") {
     const existing = await db.query(
@@ -153,7 +154,7 @@ export async function updateAffiliateProduct(input: {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = input.amazonUrl ? parseAmazonProductUrl(input.amazonUrl) : null;
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
-  if ((input.amazonUrl && !source) || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
+  if ((input.amazonUrl && !source) || (input.section === "products" && source?.marketplace !== "amazon.com") || (input.affiliateUrl && !affiliate)) throw new Error("Amazon Products must use Amazon.com US product URLs");
   const result = await db.query(
     `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,amazon_rating=$15,amazon_review_count=$16,amazon_monthly_bought=$17,amazon_data_checked_at=$18,seo_metadata=$19::jsonb,updated_at=now() WHERE id=$20 RETURNING id`,
     [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.amazonRating ?? null,input.amazonReviewCount ?? null,input.amazonMonthlyBought ?? null,input.amazonDataCheckedAt || null,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
