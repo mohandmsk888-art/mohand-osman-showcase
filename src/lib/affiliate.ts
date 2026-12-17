@@ -25,7 +25,7 @@ const columns = `p.id,p.slug,p.section,p.marketplace,p.asin,p.author,p.title,p.t
       ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name_en LIMIT 1),
     NULLIF(p.category,'')
   ) ELSE p.category END AS category,
-  p.subcategory,p.amazon_rating,p.amazon_review_count,p.amazon_monthly_bought,p.amazon_data_checked_at,p.status,p.featured,p.seo_metadata`;
+  p.subcategory,p.amazon_rating,p.amazon_review_count,p.amazon_monthly_bought,p.amazon_data_checked_at,p.status,p.featured,p.seo_metadata,p.created_at`;
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
