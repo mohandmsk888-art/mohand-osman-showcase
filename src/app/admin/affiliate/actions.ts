@@ -35,6 +35,7 @@ function readInput(data: FormData) {
 }
 function validate(input: ReturnType<typeof readInput>, requireSource = true) {
   if (!["books","products"].includes(input.section)) return false;
+  if (input.section === "products" && !input.category) return false;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug)) return false;
   if (!input.title && !input.titleEn) return false;
   if (input.title.length>180 || input.titleEn.length>180 || input.author.length>180 || input.description.length>5000 || input.descriptionEn.length>5000) return false;
