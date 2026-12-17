@@ -47,7 +47,7 @@ function validate(input: ReturnType<typeof readInput>, requireSource = true) {
     if (input.amazonRating !== null && (!Number.isFinite(input.amazonRating) || input.amazonRating < 0 || input.amazonRating > 5)) return false;
     if (input.amazonReviewCount !== null && (!Number.isInteger(input.amazonReviewCount) || input.amazonReviewCount < 0)) return false;
     if (input.amazonMonthlyBought !== null && (!Number.isInteger(input.amazonMonthlyBought) || input.amazonMonthlyBought < 0)) return false;
-    if (input.amazonDataCheckedAt && !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.amazonDataCheckedAt)) return false;
+    if (input.amazonDataCheckedAt && !/^\d{4}-\d{2}-\d{2}$/.test(input.amazonDataCheckedAt)) return false;
   }
   return true;
 }
