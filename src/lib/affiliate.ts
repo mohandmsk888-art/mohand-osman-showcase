@@ -7,7 +7,7 @@ export type AffiliateProduct = {
   id: string; slug: string; section: AffiliateSection; marketplace: AffiliateMarketplace;
   asin: string | null; author: string; title: string; title_en: string | null; description: string;
   description_en: string; image_url: string | null; amazon_url: string | null; affiliate_url: string | null;
-  category: string; subcategory: string; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
+  category: string; subcategory: string; amazon_rating: number | null; amazon_review_count: number | null; amazon_monthly_bought: number | null; amazon_data_checked_at: string | null; status: "draft" | "published"; featured: boolean; seo_metadata: ProductSeoMetadata | null;
 };
 let pool: Pool | undefined;
 function getPool() {
@@ -24,7 +24,7 @@ const columns = `p.id,p.slug,p.section,p.marketplace,p.asin,p.author,p.title,p.t
       ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name_en LIMIT 1),
     NULLIF(p.category,'')
   ) ELSE p.category END AS category,
-  p.subcategory,p.status,p.featured,p.seo_metadata`;
+  p.subcategory,p.amazon_rating,p.amazon_review_count,p.amazon_monthly_bought,p.amazon_data_checked_at,p.status,p.featured,p.seo_metadata`;
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
@@ -88,14 +88,16 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
   const db = getPool(); if (!db) return [];
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
   const result = await db.query(
-    `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`,
+    section === "products" && publicOnly
+      ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY NULLIF(BTRIM(p.category),'') ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
+      : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`,
     [section]
   );
   return result.rows as AffiliateProduct[];
 }
 export async function createAffiliateProduct(input: {
   slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
-  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
+  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; amazonRating?: number | null; amazonReviewCount?: number | null; amazonMonthlyBought?: number | null; amazonDataCheckedAt?: string | null; seoMetadata?: ProductSeoMetadata | null;
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = parseAmazonProductUrl(input.amazonUrl);
@@ -109,9 +111,9 @@ export async function createAffiliateProduct(input: {
     if (existing.rowCount) throw new Error("ASIN_ALREADY_EXISTS");
   }
   await db.query(
-    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,status,seo_metadata)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',$15::jsonb)`,
-    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
+    `INSERT INTO public.affiliate_products (slug,section,marketplace,asin,author,title,title_en,description,description_en,amazon_url,affiliate_url,image_url,category,subcategory,amazon_rating,amazon_review_count,amazon_monthly_bought,amazon_data_checked_at,status,seo_metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'draft',$19::jsonb)`,
+    [input.slug,input.section,source.marketplace,source.asin,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source.url,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.amazonRating ?? null,input.amazonReviewCount ?? null,input.amazonMonthlyBought ?? null,input.amazonDataCheckedAt || null,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null]
   );
 }
 
@@ -146,27 +148,36 @@ export async function createAffiliateImageDraft(input: { section: AffiliateSecti
 
 export async function updateAffiliateProduct(input: {
   id: string; slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
-  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; seoMetadata?: ProductSeoMetadata | null;
+  descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; amazonRating?: number | null; amazonReviewCount?: number | null; amazonMonthlyBought?: number | null; amazonDataCheckedAt?: string | null; seoMetadata?: ProductSeoMetadata | null;
 }) {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
   const source = input.amazonUrl ? parseAmazonProductUrl(input.amazonUrl) : null;
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if ((input.amazonUrl && !source) || (input.affiliateUrl && !affiliate)) throw new Error("Invalid Amazon URL");
   const result = await db.query(
-    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,seo_metadata=$15::jsonb,updated_at=now() WHERE id=$16 RETURNING id`,
-    [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
+    `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,amazon_rating=$15,amazon_review_count=$16,amazon_monthly_bought=$17,amazon_data_checked_at=$18,seo_metadata=$19::jsonb,updated_at=now() WHERE id=$20 RETURNING id`,
+    [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.amazonRating ?? null,input.amazonReviewCount ?? null,input.amazonMonthlyBought ?? null,input.amazonDataCheckedAt || null,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
   );
   if (!result.rowCount) throw new Error("Affiliate product not found");
 }
 export async function setAffiliateProductStatus(id: string, status: "draft" | "published") {
   const db = getPool(); if (!db) throw new Error("DATABASE_URL is not configured");
-  const result = await db.query(`SELECT section,affiliate_url,title,title_en,image_url,slug FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
-  const product = result.rows[0] as { section: AffiliateSection; affiliate_url: string | null; title: string; title_en: string | null; image_url: string | null; slug: string } | undefined;
+  const result = await db.query(`SELECT section,affiliate_url,title,title_en,image_url,slug,amazon_rating,amazon_monthly_bought FROM public.affiliate_products WHERE id=$1 LIMIT 1`, [id]);
+  const product = result.rows[0] as { section: AffiliateSection; affiliate_url: string | null; title: string; title_en: string | null; image_url: string | null; slug: string; amazon_rating: number | null; amazon_monthly_bought: number | null } | undefined;
   if (!product) throw new Error("Affiliate product not found");
   if (status === "published") {
     if (!verifiedAffiliateUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
     if (!product.image_url || (!product.title_en?.trim() && (!product.title?.trim() || product.title.startsWith("__pending__")))) throw new Error("Complete the product title and image before publishing");
-    if (product.section === "products" && !affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
+    if (product.section === "products") {
+      if (!affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
+      if (product.amazon_rating === null || Number(product.amazon_rating) < 4.4) throw new Error("Amazon product rating must be at least 4.4 before publishing");
+      if (product.amazon_monthly_bought === null || product.amazon_monthly_bought < 1000) throw new Error("Amazon product must show at least 1,000 bought in the past month before publishing");
+      const categoryCount = await db.query(
+        `SELECT COUNT(*)::int AS count FROM public.affiliate_products WHERE section='products' AND status='published' AND lower(btrim(category))=lower(btrim((SELECT category FROM public.affiliate_products WHERE id=$1))) AND id<>$1`,
+        [id]
+      );
+      if (Number(categoryCount.rows[0]?.count || 0) >= 5) throw new Error("A maximum of five published products is allowed per category");
+    }
   }
   await db.query("UPDATE public.affiliate_products SET status=$1,updated_at=now() WHERE id=$2", [status,id]);
 }
