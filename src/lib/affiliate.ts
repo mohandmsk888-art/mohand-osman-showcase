@@ -89,7 +89,7 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
   const result = await db.query(
     section === "products" && publicOnly
-      ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY NULLIF(BTRIM(p.category),'') ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
+      ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
       : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`,
     [section]
   );
