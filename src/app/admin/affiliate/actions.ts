@@ -27,6 +27,10 @@ function readInput(data: FormData) {
       };
     })(),
     category: formText(data,"category"), subcategory: formText(data,"subcategory"),
+    amazonRating: formText(data,"amazon_rating") ? Number(formText(data,"amazon_rating")) : null,
+    amazonReviewCount: formText(data,"amazon_review_count") ? Number(formText(data,"amazon_review_count")) : null,
+    amazonMonthlyBought: formText(data,"amazon_monthly_bought") ? Number(formText(data,"amazon_monthly_bought")) : null,
+    amazonDataCheckedAt: formText(data,"amazon_data_checked_at") || null,
   };
 }
 function validate(input: ReturnType<typeof readInput>, requireSource = true) {
@@ -38,6 +42,12 @@ function validate(input: ReturnType<typeof readInput>, requireSource = true) {
   if (input.amazonUrl && !/^https:\/\//i.test(input.amazonUrl)) return false;
   if (input.affiliateUrl && !/^https:\/\//i.test(input.affiliateUrl)) return false;
   if (input.imageUrl && !/^https:\/\//i.test(input.imageUrl)) return false;
+  if (input.section === "products") {
+    if (input.amazonRating !== null && (!Number.isFinite(input.amazonRating) || input.amazonRating < 0 || input.amazonRating > 5)) return false;
+    if (input.amazonReviewCount !== null && (!Number.isInteger(input.amazonReviewCount) || input.amazonReviewCount < 0)) return false;
+    if (input.amazonMonthlyBought !== null && (!Number.isInteger(input.amazonMonthlyBought) || input.amazonMonthlyBought < 0)) return false;
+    if (input.amazonDataCheckedAt && !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.amazonDataCheckedAt)) return false;
+  }
   return true;
 }
 function refresh() {
@@ -85,7 +95,7 @@ export async function changeAffiliateProductStatusAction(data: FormData) {
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
-  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=message.includes("locked")?"locked":message.includes("Configure")?"tag":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
   if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateUpdated=1");
