@@ -26,6 +26,17 @@ const columns = `p.id,p.slug,p.section,p.marketplace,p.asin,p.author,p.title,p.t
     NULLIF(p.category,'')
   ) ELSE p.category END AS category,
   p.subcategory,p.amazon_rating,p.amazon_review_count,p.amazon_monthly_bought,p.amazon_data_checked_at,p.status,p.featured,p.seo_metadata,p.created_at`;
+const legacyColumns = `p.id,p.slug,p.section,p.marketplace,p.asin,p.author,p.title,p.title_en,p.description,p.description_en,p.image_url,p.amazon_url,p.affiliate_url,
+  CASE WHEN p.section='books' THEN COALESCE(
+    (SELECT COALESCE(parent.name_en,c.name_en) FROM public.affiliate_book_categories link
+       JOIN public.book_categories c ON c.id=link.category_id
+       LEFT JOIN public.book_categories parent ON parent.id=c.parent_id
+      WHERE link.affiliate_product_id=p.id
+      ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,c.sort_order,c.name_en LIMIT 1),
+    NULLIF(p.category,'')
+  ) ELSE p.category END AS category,
+  p.subcategory,NULL::numeric AS amazon_rating,NULL::integer AS amazon_review_count,NULL::integer AS amazon_monthly_bought,NULL::date AS amazon_data_checked_at,p.status,p.featured,p.seo_metadata,p.created_at`;
+
 export function parseAmazonProductUrl(value: string): { url: string; asin: string | null; marketplace: AffiliateMarketplace } | null {
   const url = verifiedAmazonUrl(value);
   if (!url) return null;
@@ -88,14 +99,26 @@ export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" |
 export async function listAffiliateProducts(section: AffiliateSection, publicOnly = true): Promise<AffiliateProduct[]> {
   const db = getPool(); if (!db) return [];
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
-  const result = await db.query(
-    section === "products" && publicOnly
-      ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
-      : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`,
-    [section]
-  );
-  return result.rows as AffiliateProduct[];
+  const rankedProducts = section === "products" && publicOnly;
+  const primarySql = rankedProducts
+    ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
+    : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
+  try {
+    const result = await db.query(primarySql, [section]);
+    return result.rows as AffiliateProduct[];
+  } catch (error) {
+    // The schema migration is intentionally separate from code deployment.
+    // Keep existing books/admin pages usable while a preview or environment
+    // still points at a database that has not received the additive metrics migration.
+    if ((error as { code?: string })?.code !== "42703") throw error;
+    const fallbackSql = rankedProducts
+      ? `SELECT * FROM (SELECT ${legacyColumns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,created_at DESC LIMIT 120`
+      : `SELECT ${legacyColumns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
+    const fallback = await db.query(fallbackSql, [section]);
+    return fallback.rows as AffiliateProduct[];
+  }
 }
+
 export async function createAffiliateProduct(input: {
   slug: string; section: AffiliateSection; author: string; title: string; titleEn: string; description: string;
   descriptionEn: string; amazonUrl: string; affiliateUrl: string; imageUrl: string; category: string; subcategory: string; amazonRating?: number | null; amazonReviewCount?: number | null; amazonMonthlyBought?: number | null; amazonDataCheckedAt?: string | null; seoMetadata?: ProductSeoMetadata | null;
