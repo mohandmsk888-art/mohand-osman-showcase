@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { verifiedAmazonUrl, type ProductSeoMetadata } from "@/lib/products";
+import { isAmazonProductCategory, isAmazonProductSubcategory } from "@/lib/amazon-product-categories";
 
 export type AffiliateSection = "books" | "products";
 export type AffiliateMarketplace = "amazon.com" | "amazon.co.uk" | "amazon.eg" | "amazon.sa" | "amazon.ae";
@@ -103,6 +104,7 @@ export async function createAffiliateProduct(input: {
   const source = parseAmazonProductUrl(input.amazonUrl);
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if (!source || (input.section === "products" && source.marketplace !== "amazon.com") || (input.affiliateUrl && !affiliate)) throw new Error("Amazon Products must use Amazon.com US product URLs");
+  if (input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category, input.subcategory))) throw new Error("INVALID_PRODUCT_CATEGORY");
   if (input.section === "books" && source.asin) {
     const existing = await db.query(
       "SELECT id FROM public.affiliate_products WHERE section=$1 AND marketplace=$2 AND asin=$3 LIMIT 1",
@@ -155,6 +157,7 @@ export async function updateAffiliateProduct(input: {
   const source = input.amazonUrl ? parseAmazonProductUrl(input.amazonUrl) : null;
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if ((input.amazonUrl && !source) || (input.section === "products" && source?.marketplace !== "amazon.com") || (input.affiliateUrl && !affiliate)) throw new Error("Amazon Products must use Amazon.com US product URLs");
+  if (input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category, input.subcategory))) throw new Error("INVALID_PRODUCT_CATEGORY");
   const result = await db.query(
     `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,amazon_rating=$15,amazon_review_count=$16,amazon_monthly_bought=$17,amazon_data_checked_at=$18,seo_metadata=$19::jsonb,updated_at=now() WHERE id=$20 RETURNING id`,
     [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.amazonRating ?? null,input.amazonReviewCount ?? null,input.amazonMonthlyBought ?? null,input.amazonDataCheckedAt || null,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
@@ -170,6 +173,10 @@ export async function setAffiliateProductStatus(id: string, status: "draft" | "p
     if (!verifiedAffiliateUrl(product.affiliate_url)) throw new Error("A valid Amazon affiliate URL is required before publishing");
     if (!product.image_url || (!product.title_en?.trim() && (!product.title?.trim() || product.title.startsWith("__pending__")))) throw new Error("Complete the product title and image before publishing");
     if (product.section === "products") {
+      const categoryRow = await db.query("SELECT category,subcategory FROM public.affiliate_products WHERE id=$1 LIMIT 1", [id]);
+      const category = String(categoryRow.rows[0]?.category || "");
+      const subcategory = String(categoryRow.rows[0]?.subcategory || "");
+      if (!isAmazonProductCategory(category) || !isAmazonProductSubcategory(category, subcategory)) throw new Error("INVALID_PRODUCT_CATEGORY");
       if (!affiliateProductsEnabled()) throw new Error("Amazon Products publishing is locked until the Associates program is approved and configured");
       if (product.amazon_rating === null || Number(product.amazon_rating) < 4.4) throw new Error("Amazon product rating must be at least 4.4 before publishing");
       if (product.amazon_monthly_bought === null || product.amazon_monthly_bought < 1000) throw new Error("Amazon product must show at least 1,000 bought in the past month before publishing");
