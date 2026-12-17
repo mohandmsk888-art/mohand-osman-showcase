@@ -158,6 +158,16 @@ export async function updateAffiliateProduct(input: {
   const affiliate = verifiedAffiliateUrl(input.affiliateUrl || null);
   if ((input.amazonUrl && !source) || (input.section === "products" && source?.marketplace !== "amazon.com") || (input.affiliateUrl && !affiliate)) throw new Error("Amazon Products must use Amazon.com US product URLs");
   if (input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category, input.subcategory))) throw new Error("INVALID_PRODUCT_CATEGORY");
+  if (input.section === "products") {
+    const current = await db.query("SELECT status FROM public.affiliate_products WHERE id=$1 LIMIT 1", [input.id]);
+    if (current.rows[0]?.status === "published") {
+      const categoryCount = await db.query(
+        "SELECT COUNT(*)::int AS count FROM public.affiliate_products WHERE section='products' AND status='published' AND lower(btrim(category))=lower(btrim($1)) AND id<>$2",
+        [input.category,input.id]
+      );
+      if (Number(categoryCount.rows[0]?.count || 0) >= 5) throw new Error("A maximum of five published products is allowed per category");
+    }
+  }
   const result = await db.query(
     `UPDATE public.affiliate_products SET slug=$1,section=$2,marketplace=COALESCE($3,marketplace),asin=COALESCE($4,asin),author=$5,title=$6,title_en=$7,description=$8,description_en=$9,amazon_url=CASE WHEN $10::text IS NOT NULL THEN $10 ELSE amazon_url END,affiliate_url=$11,image_url=$12,category=$13,subcategory=$14,amazon_rating=$15,amazon_review_count=$16,amazon_monthly_bought=$17,amazon_data_checked_at=$18,seo_metadata=$19::jsonb,updated_at=now() WHERE id=$20 RETURNING id`,
     [input.slug,input.section,source?.marketplace || null,source?.asin || null,input.author,input.title || input.titleEn,input.titleEn || null,input.description,input.descriptionEn,source?.url || null,affiliate || null,input.imageUrl || null,input.category,input.subcategory,input.amazonRating ?? null,input.amazonReviewCount ?? null,input.amazonMonthlyBought ?? null,input.amazonDataCheckedAt || null,input.seoMetadata ? JSON.stringify(input.seoMetadata) : null,input.id]
