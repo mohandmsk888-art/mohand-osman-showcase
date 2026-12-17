@@ -23,5 +23,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|go/amazon|admin(?:/|$)).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|4678924726954b2f8fe235f8971438bb\\.txt|go/amazon|admin(?:/|$)).*)"],
 };
