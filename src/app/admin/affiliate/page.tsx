@@ -97,17 +97,17 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
       <section className="rounded-2xl border border-[var(--line)] bg-white p-5"><div className="flex items-center justify-between gap-3"><h2 className="text-xl font-black">Amazon Books</h2><span className="rounded-full bg-green-100 px-3 py-1 text-xs text-green-800">{en?"Books program":"برنامج الكتب"}</span></div><p className="mt-2 text-sm text-[var(--muted)]">{en?"Create book drafts now. Publishing requires your Books Associates tracking tag.":"أضف كتب العمولة كمسودات الآن. النشر يتطلب معرّف تتبع برنامج الكتب."}</p><p className="mt-2 text-xs text-[var(--muted)]">{en?"Drafts":"المسودات"}: {books.filter(p=>p.status==="draft").length} · {en?"Published":"المنشورة"}: {books.filter(p=>p.status==="published").length}</p></section>
       <section className="rounded-2xl border border-[var(--line)] bg-white p-5"><div className="flex items-center justify-between gap-3"><h2 className="text-xl font-black">Amazon Products</h2><span className={productsEnabled?"rounded-full bg-green-100 px-3 py-1 text-xs text-green-800":"rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900"}>{productsEnabled?(en?"Enabled":"مفعّل"):(en?"Coming soon":"قريبًا")}</span></div><p className="mt-2 text-sm text-[var(--muted)]">{en?"Save product drafts and organize them by category. Publishing stays locked until approval and configuration.":"احفظ المنتجات كمسودات ونظّمها حسب التصنيف. يظل النشر مقفلاً حتى القبول والإعداد."}</p><p className="mt-2 text-xs text-[var(--muted)]">{en?"Drafts":"المسودات"}: {products.filter(p=>p.status==="draft").length} · {en?"Published":"المنشورة"}: {products.filter(p=>p.status==="published").length}</p></section>
     </div>
-    <AffiliateCreationTabs locale={locale} booksContent={<><h2 className="text-xl font-black">{en?"Add an affiliate book":"إضافة كتاب عمولة"}</h2>{form("books")}</>} productsContent={<><h2 className="text-xl font-black">{en?"Add an Amazon product":"إضافة منتج أمازون"}</h2>{form("products")}</>} />
-    <SavedAffiliateItemsTabs
-      title={en?"Saved affiliate items":"منتجات العمولة المحفوظة"}
-      total={all.length}
-      tabs={[
-        { id: "books", label: en ? "Books" : "الكتب", count: books.length, content: renderStatusTabs(books) },
-        { id: "women", label: en ? "Women’s Products" : "منتجات النساء", count: products.filter(item=>item.category==="women").length, content: renderStatusTabs(products.filter(item=>item.category==="women")) },
-        { id: "kitchen", label: en ? "Kitchen" : "المطبخ", count: products.filter(item=>item.category==="kitchen").length, content: renderStatusTabs(products.filter(item=>item.category==="kitchen")) },
-        { id: "electronics", label: en ? "Electronics" : "الإلكترونيات", count: products.filter(item=>item.category==="electronics").length, content: renderStatusTabs(products.filter(item=>item.category==="electronics")) },
-        { id: "miscellaneous", label: en ? "Miscellaneous" : "متنوعات", count: products.filter(item=>item.category==="miscellaneous").length, content: renderStatusTabs(products.filter(item=>item.category==="miscellaneous")) }
-      ]}
-    />
-  </main>;
+    <AffiliateCreationTabs locale={locale} booksContent={<><h2 className="text-xl font-black">{en?"Add an affiliate book":"إضافة كتاب عمولة"}</h2>{form("books")}</>} productsContent={<><h2 className="text-xl font-black">{en?"Add an Amazon product":"إضافة منتج أمازون"}</h2>{form("products")}</>} savedContent={
+      <SavedAffiliateItemsTabs
+        title={en?"Saved affiliate items":"المنتجات المحفوظة" }
+        total={all.length}
+        tabs={[
+          { id: "books", label: en ? "Books" : "الكتب", count: books.length, content: renderStatusTabs(books) },
+          { id: "women", label: en ? "Women’s Products" : "منتجات النساء", count: products.filter(item=>item.category==="women").length, content: renderStatusTabs(products.filter(item=>item.category==="women")) },
+          { id: "kitchen", label: en ? "Kitchen" : "المطبخ", count: products.filter(item=>item.category==="kitchen").length, content: renderStatusTabs(products.filter(item=>item.category==="kitchen")) },
+          { id: "electronics", label: en ? "Electronics" : "الإلكترونيات", count: products.filter(item=>item.category==="electronics").length, content: renderStatusTabs(products.filter(item=>item.category==="electronics")) },
+          { id: "miscellaneous", label: en ? "Miscellaneous" : "متنوعات", count: products.filter(item=>item.category==="miscellaneous").length, content: renderStatusTabs(products.filter(item=>item.category==="miscellaneous")) }
+        ]}
+      />
+    } />  </main>;
 }
