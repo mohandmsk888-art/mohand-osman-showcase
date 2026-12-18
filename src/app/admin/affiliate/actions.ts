@@ -58,9 +58,9 @@ function refresh() {
 export async function createAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const input=readInput(data);
-  if (!validate(input)) redirect("/admin/affiliate?error=validation");
+  if (!validate(input)) redirect("/admin/affiliate?error="+(input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category,input.subcategory)) ? "invalid_category" : "validation"));
   try { await createAffiliateProduct(input); }
-  catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":code==="42703"?"/admin/affiliate?error=migration_pending":"/admin/affiliate?error=save"); }
+  catch (error) { const code=(error as {code?:string})?.code; redirect(code==="23505"?"/admin/affiliate?error=duplicate":code==="42703"?"/admin/affiliate?error=migration_pending":code==="INVALID_PRODUCT_CATEGORY"?"/admin/affiliate?error=invalid_category":"/admin/affiliate?error=save"); }
   if (input.section === "books") {
     try {
       const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
@@ -77,9 +77,9 @@ export async function updateAffiliateProductAction(data: FormData) {
   const input=readInput(data);
   const target = input.section === "books" ? "/admin?tab=affiliate-books" : "/admin/affiliate";
   const separator = target.includes("?") ? "&" : "?";
-  if (!input.id || !validate(input, false)) redirect(target + separator + "error=validation");
+  if (!input.id || !validate(input, false)) redirect(target + separator + "error=" + (input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category,input.subcategory)) ? "invalid_category" : "validation"));
   try { await updateAffiliateProduct(input); }
-  catch (error) { const code=(error as {code?:string})?.code; redirect(target + separator + (code==="23505"?"error=duplicate":code==="42703"?"error=migration_pending":"error=save")); }
+  catch (error) { const code=(error as {code?:string})?.code; redirect(target + separator + (code==="23505"?"error=duplicate":code==="42703"?"error=migration_pending":code==="INVALID_PRODUCT_CATEGORY"?"error=invalid_category":"error=save")); }
   if (input.section === "books") {
     try {
       const seo = await generateProductSeo({ slug: input.slug, title: input.title, title_en: input.titleEn || null, description: input.description, description_en: input.descriptionEn || null, category: input.category, product_type: "book", brand_slug: "amazon-affiliate", keywords: [], author: input.author });
@@ -97,7 +97,7 @@ export async function changeAffiliateProductStatusAction(data: FormData) {
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
-  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=(error as {code?:string})?.code==="42703"?"migration_pending":message.includes("INVALID_PRODUCT_CATEGORY")?"validation":message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=(error as {code?:string})?.code==="42703"?"migration_pending":message.includes("INVALID_PRODUCT_CATEGORY")?"invalid_category":message.includes("Complete the product title and image")?"title_image":message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
   if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateUpdated=1");
