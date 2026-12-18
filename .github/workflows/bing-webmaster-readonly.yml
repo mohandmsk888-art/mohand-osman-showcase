@@ -1,0 +1,104 @@
+name: Bing Webmaster read-only report
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bing-webmaster-readonly-report
+  cancel-in-progress: false
+
+jobs:
+  crawl-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch Bing crawl statistics (read-only)
+        env:
+          BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+          BING_SITE_URL: https://mohand-osman-showcase.vercel.app/
+        run: |
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          api_key = os.environ.get("BING_WEBMASTER_API_KEY", "").strip()
+          site_url = os.environ["BING_SITE_URL"]
+          if not api_key:
+              print("Missing repository secret: BING_WEBMASTER_API_KEY", file=sys.stderr)
+              sys.exit(1)
+
+          endpoint = "https://ssl.bing.com/webmaster/api.svc/json/GetCrawlStats"
+          query = urllib.parse.urlencode({"siteUrl": site_url, "apikey": api_key})
+          request = urllib.request.Request(
+              endpoint + "?" + query,
+              headers={"Accept": "application/json", "User-Agent": "MohandOsmanShowcase-BingReadOnly/1.0"},
+              method="GET",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  payload = json.loads(response.read().decode("utf-8"))
+          except urllib.error.HTTPError as exc:
+              body = exc.read().decode("utf-8", errors="replace")
+              body = body.replace(api_key, "[REDACTED]")
+              print(f"Bing API returned HTTP {exc.code}: {body[:1200]}", file=sys.stderr)
+              sys.exit(1)
+          except Exception as exc:
+              message = str(exc).replace(api_key, "[REDACTED]")
+              print(f"Unable to retrieve Bing statistics: {message}", file=sys.stderr)
+              sys.exit(1)
+
+          rows = payload.get("d")
+          if not isinstance(rows, list):
+              safe_payload = json.dumps(payload, ensure_ascii=False)
+              safe_payload = safe_payload.replace(api_key, "[REDACTED]")
+              print("Unexpected Bing API response: " + safe_payload[:1500], file=sys.stderr)
+              sys.exit(1)
+
+          report = {
+              "source": "Bing Webmaster API - GetCrawlStats (JSON/HTTP)",
+              "site": site_url,
+              "retrieved_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "period_note": "Bing documents crawl statistics for the last six months; data is updated daily.",
+              "daily_stats": rows,
+          }
+          os.makedirs("bing-report", exist_ok=True)
+          with open("bing-report/crawl-stats.json", "w", encoding="utf-8") as file:
+              json.dump(report, file, ensure_ascii=False, indent=2)
+
+          print(f"Retrieved {len(rows)} daily crawl-stat records for {site_url}")
+          if rows:
+              latest = rows[-1]
+              fields = [
+                  "Date", "CrawledPages", "InIndex", "CrawlErrors",
+                  "Code2xx", "Code301", "Code302", "Code4xx", "Code5xx",
+                  "BlockedByRobotsTxt", "DnsFailures", "ConnectionTimeout",
+              ]
+              for field in fields:
+                  if field in latest:
+                      value = latest[field]
+                      if field == "Date" and isinstance(value, str):
+                          match = re.fullmatch(r"/Date\((\d+)(?:[+-]\d+)?\)/", value)
+                          if match:
+                              value = datetime.datetime.fromtimestamp(
+                                  int(match.group(1)) / 1000, datetime.timezone.utc
+                              ).isoformat()
+                      print(f"{field}: {value}")
+          print("Full six-month response saved as workflow artifact: bing-crawl-stats")
+          PY
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bing-crawl-stats
+          path: bing-report/crawl-stats.json
+          if-no-files-found: error
+          retention-days: 14
