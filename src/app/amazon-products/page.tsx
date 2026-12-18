@@ -26,13 +26,11 @@ export default async function AmazonProducts({searchParams}:{searchParams:Promis
   const [items,params]=await Promise.all([listAffiliateProducts("products"),searchParams]);
   const requested=params.category||"";
   const active=AMAZON_PRODUCT_CATEGORIES.some(category=>category.value===requested)?requested:"";
-  const categories=AMAZON_PRODUCT_CATEGORIES;
-  const groups=categories.map(category=>{
+  const groups=AMAZON_PRODUCT_CATEGORIES.map(category=>{
     const group=items.filter(product=>product.category===category.value);
     return {
       value:category.value,
       label:en?category.en:category.ar,
-      heading:amazonProductCategoryLabel(category.value,locale),
       content:<section className="mt-9">
         <h2 className="mb-4 text-xl font-black">{amazonProductCategoryLabel(category.value,locale)}</h2>
         {group.length
@@ -55,8 +53,6 @@ export default async function AmazonProducts({searchParams}:{searchParams:Promis
           initialCategory={active}
           basePath={localizedPath("/amazon-products",locale)}
           allLabel={en?"All":"الكل"}
-          activeLabel="Selected category"
-          inactiveLabel="Select category"
           disclosure={<p className="mt-5 text-xs leading-6 text-[var(--muted)]">{en?"As an Amazon Associate I earn from qualifying purchases.":"بصفتي مشاركًا في Amazon Associates، أكسب من عمليات الشراء المؤهلة."}</p>}
         >
           {groups.map(category=><div key={category.value}>{category.content}</div>)}
