@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fetch Bing crawl statistics (read-only)
+      - name: Fetch Bing account, quota, and crawl diagnostics (read-only)
         env:
           BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
           BING_SITE_URL: https://mohand-osman-showcase.vercel.app/
@@ -31,68 +31,133 @@ jobs:
           import urllib.request
 
           api_key = os.environ.get("BING_WEBMASTER_API_KEY", "").strip()
-          site_url = os.environ["BING_SITE_URL"]
+          configured_site_url = os.environ["BING_SITE_URL"]
           if not api_key:
               print("Missing repository secret: BING_WEBMASTER_API_KEY", file=sys.stderr)
               sys.exit(1)
 
-          endpoint = "https://ssl.bing.com/webmaster/api.svc/json/GetCrawlStats"
-          query = urllib.parse.urlencode({"siteUrl": site_url, "apikey": api_key})
-          request = urllib.request.Request(
-              endpoint + "?" + query,
-              headers={"Accept": "application/json", "User-Agent": "MohandOsmanShowcase-BingReadOnly/1.0"},
-              method="GET",
-          )
-          try:
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  payload = json.loads(response.read().decode("utf-8"))
-          except urllib.error.HTTPError as exc:
-              body = exc.read().decode("utf-8", errors="replace")
-              body = body.replace(api_key, "[REDACTED]")
-              print(f"Bing API returned HTTP {exc.code}: {body[:1200]}", file=sys.stderr)
-              sys.exit(1)
-          except Exception as exc:
-              message = str(exc).replace(api_key, "[REDACTED]")
-              print(f"Unable to retrieve Bing statistics: {message}", file=sys.stderr)
-              sys.exit(1)
+          base = "https://ssl.bing.com/webmaster/api.svc/json/"
 
-          rows = payload.get("d")
-          if not isinstance(rows, list):
-              safe_payload = json.dumps(payload, ensure_ascii=False)
-              safe_payload = safe_payload.replace(api_key, "[REDACTED]")
-              print("Unexpected Bing API response: " + safe_payload[:1500], file=sys.stderr)
-              sys.exit(1)
+          def get_json(method, params=None):
+              query_params = dict(params or {})
+              query_params["apikey"] = api_key
+              url = base + method + "?" + urllib.parse.urlencode(query_params)
+              request = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/json",
+                      "Content-Type": "application/json; charset=utf-8",
+                      "User-Agent": "MohandOsmanShowcase-BingReadOnly/1.1",
+                  },
+                  method="GET",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      return json.loads(response.read().decode("utf-8")), None
+              except urllib.error.HTTPError as exc:
+                  # Do not print or persist response bodies: they may contain account data.
+                  return None, {"http_status": exc.code, "error": "Bing API HTTP error"}
+              except Exception as exc:
+                  return None, {"error": type(exc).__name__}
 
+          retrieved_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
           report = {
-              "source": "Bing Webmaster API - GetCrawlStats (JSON/HTTP)",
-              "site": site_url,
-              "retrieved_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              "period_note": "Bing documents crawl statistics for the last six months; data is updated daily.",
-              "daily_stats": rows,
+              "source": "Bing Webmaster API - JSON/HTTP (read-only)",
+              "configured_site": configured_site_url,
+              "retrieved_at_utc": retrieved_at,
+              "registered_sites": [],
+              "site_url_exact_match": False,
+              "submission_quota": None,
+              "daily_stats": [],
+              "diagnostics": {},
           }
+
+          # GetUserSites can return private verification codes. Retain only URL and
+          # verification status; never save or print AuthenticationCode/DnsVerificationCode.
+          sites_payload, sites_error = get_json("GetUserSites")
+          if sites_error:
+              report["diagnostics"]["get_user_sites"] = sites_error
+          else:
+              sites = sites_payload.get("d") if isinstance(sites_payload, dict) else None
+              if not isinstance(sites, list):
+                  report["diagnostics"]["get_user_sites"] = {
+                      "error": "Unexpected response structure"
+                  }
+              else:
+                  safe_sites = []
+                  for site in sites:
+                      if isinstance(site, dict):
+                          safe_sites.append({
+                              "url": site.get("Url"),
+                              "is_verified": site.get("IsVerified"),
+                          })
+                  report["registered_sites"] = safe_sites
+                  matches = [
+                      site for site in safe_sites
+                      if site.get("url") == configured_site_url
+                  ]
+                  report["site_url_exact_match"] = bool(matches)
+                  report["diagnostics"]["get_user_sites"] = {
+                      "status": "success",
+                      "registered_site_count": len(safe_sites),
+                  }
+
+          # Use the exact URL returned by Bing when available.
+          exact_matches = [
+              site for site in report["registered_sites"]
+              if site.get("url") == configured_site_url
+          ]
+          api_site_url = exact_matches[0]["url"] if exact_matches else configured_site_url
+
+          quota_payload, quota_error = get_json(
+              "GetUrlSubmissionQuota", {"siteUrl": api_site_url}
+          )
+          if quota_error:
+              report["submission_quota"] = {"status": "error", **quota_error}
+          else:
+              quota = quota_payload.get("d") if isinstance(quota_payload, dict) else None
+              if isinstance(quota, dict):
+                  report["submission_quota"] = {
+                      "status": "success",
+                      "daily_quota": quota.get("DailyQuota"),
+                      "monthly_quota": quota.get("MonthlyQuota"),
+                  }
+              else:
+                  report["submission_quota"] = {
+                      "status": "unexpected_response_structure"
+                  }
+
+          crawl_payload, crawl_error = get_json(
+              "GetCrawlStats", {"siteUrl": api_site_url}
+          )
+          if crawl_error:
+              report["diagnostics"]["get_crawl_stats"] = {
+                  "status": "error", **crawl_error
+              }
+          else:
+              rows = crawl_payload.get("d") if isinstance(crawl_payload, dict) else None
+              if isinstance(rows, list):
+                  report["daily_stats"] = rows
+                  report["diagnostics"]["get_crawl_stats"] = {
+                      "status": "success",
+                      "daily_record_count": len(rows),
+                      "queried_site_url": api_site_url,
+                  }
+              else:
+                  report["diagnostics"]["get_crawl_stats"] = {
+                      "status": "unexpected_response_structure"
+                  }
+
           os.makedirs("bing-report", exist_ok=True)
           with open("bing-report/crawl-stats.json", "w", encoding="utf-8") as file:
               json.dump(report, file, ensure_ascii=False, indent=2)
 
-          print(f"Retrieved {len(rows)} daily crawl-stat records for {site_url}")
-          if rows:
-              latest = rows[-1]
-              fields = [
-                  "Date", "CrawledPages", "InIndex", "CrawlErrors",
-                  "Code2xx", "Code301", "Code302", "Code4xx", "Code5xx",
-                  "BlockedByRobotsTxt", "DnsFailures", "ConnectionTimeout",
-              ]
-              for field in fields:
-                  if field in latest:
-                      value = latest[field]
-                      if field == "Date" and isinstance(value, str):
-                          match = re.fullmatch(r"/Date\((\d+)(?:[+-]\d+)?\)/", value)
-                          if match:
-                              value = datetime.datetime.fromtimestamp(
-                                  int(match.group(1)) / 1000, datetime.timezone.utc
-                              ).isoformat()
-                      print(f"{field}: {value}")
-          print("Full six-month response saved as workflow artifact: bing-crawl-stats")
+          print("GetUserSites:", report["diagnostics"].get("get_user_sites", {}).get("status", "error"))
+          print("Registered site count:", len(report["registered_sites"]))
+          print("Configured URL exact match:", report["site_url_exact_match"])
+          print("Submission quota status:", (report["submission_quota"] or {}).get("status"))
+          print("Crawl stats:", report["diagnostics"].get("get_crawl_stats", {}).get("daily_record_count", "unavailable"), "daily records")
+          print("Report saved as artifact: bing-crawl-stats")
           PY
 
       - name: Upload report artifact
