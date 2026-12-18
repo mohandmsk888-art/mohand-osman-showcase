@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 type CategoryTab = {
   value: string;
   label: string;
-  heading: string;
   content: ReactNode;
 };
 
@@ -14,8 +13,6 @@ export function AmazonProductTabs({
   initialCategory,
   basePath,
   allLabel,
-  activeLabel,
-  inactiveLabel,
   children,
   disclosure,
 }: {
@@ -23,8 +20,6 @@ export function AmazonProductTabs({
   initialCategory: string;
   basePath: string;
   allLabel: string;
-  activeLabel: string;
-  inactiveLabel: string;
   children: ReactNode;
   disclosure: ReactNode;
 }) {
@@ -37,8 +32,7 @@ export function AmazonProductTabs({
     const nextUrl = value
       ? `${basePath}?category=${encodeURIComponent(value)}`
       : basePath;
-    // Native History API updates the address bar without triggering a new
-    // server request or scrolling the page. Next.js keeps its router state in sync.
+    // Update the address bar without triggering a server request or page scroll.
     window.history.replaceState(null, "", nextUrl);
   }
 
