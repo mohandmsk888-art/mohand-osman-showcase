@@ -27,8 +27,8 @@ export function SavedAffiliateItemsTabs({ tabs, title, total }: { tabs: Affiliat
             aria-controls={`affiliate-panel-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
             className={activeTab === tab.id
-              ? "rounded-full bg-[var(--foreground)] px-4 py-2 text-sm font-bold text-white"
-              : "rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold text-[var(--muted)] hover:text-[var(--foreground)]"}
+              ? "rounded-xl border-2 border-[var(--foreground)] bg-[var(--surface)] px-4 py-2 text-sm font-extrabold text-[var(--foreground)] shadow-md ring-2 ring-[var(--foreground)]/10"
+              : "rounded-xl border border-[var(--line)] bg-[var(--surface)]/70 px-4 py-2 text-sm font-semibold text-[var(--muted)] transition-colors hover:border-[var(--foreground)]/50 hover:bg-[var(--surface)] hover:text-[var(--foreground)]"}
           >
             {tab.label} <span className="ms-1 opacity-75">({tab.count})</span>
           </button>
