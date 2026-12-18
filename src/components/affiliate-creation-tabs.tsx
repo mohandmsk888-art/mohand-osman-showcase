@@ -5,17 +5,20 @@ import { useState, type ReactNode } from "react";
 export function AffiliateCreationTabs({
   booksContent,
   productsContent,
+  savedContent,
   locale,
 }: {
   booksContent: ReactNode;
   productsContent: ReactNode;
+  savedContent: ReactNode;
   locale: string;
 }) {
   const en = locale === "en";
-  const [active, setActive] = useState<"books" | "products">("books");
+  const [active, setActive] = useState<"books" | "products" | "saved">("books");
   const tabs = [
     { id: "books" as const, label: en ? "Add an affiliate book" : "إضافة كتاب عمولة", content: booksContent },
     { id: "products" as const, label: en ? "Add an Amazon product" : "إضافة منتج أمازون", content: productsContent },
+    { id: "saved" as const, label: en ? "Saved affiliate items" : "العناصر المحفوظة", content: savedContent },
   ];
   const selected = tabs.find((tab) => tab.id === active)!;
 
