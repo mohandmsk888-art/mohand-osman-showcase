@@ -92,7 +92,19 @@ export async function updateAffiliateProductAction(data: FormData) {
   refresh();
   redirect("/admin/affiliate?updated=1");
 }
-export async function changeAffiliateProductStatusAction(data: FormData): Promise<{ ok: true; status: "draft" | "published" } | { ok: false; errorCode: string }> {
+export async function changeAffiliateProductStatusAction(data: FormData) {
+  if (!(await isAdminAuthenticated())) redirect("/admin/login");
+  const id=formText(data,"id"); const status=formText(data,"status");
+  if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
+  try { await setAffiliateProductStatus(id,status); }
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=(error as {code?:string})?.code==="42703"?"migration_pending":message.includes("INVALID_PRODUCT_CATEGORY")?"invalid_category":message.includes("Complete the product title and image")?"title_image":message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  refresh();
+  if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
+  if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateUpdated=1");
+  redirect("/admin/affiliate?updated=1");
+}
+
+export async function changeAffiliateProductStatusInlineAction(data: FormData): Promise<{ ok: true; status: "draft" | "published" } | { ok: false; errorCode: string }> {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) return { ok: false, errorCode: "validation" };
