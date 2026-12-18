@@ -105,7 +105,7 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
   const primarySql = rankedProducts
     ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=$2 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC`
     : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC`;
-  const queryParams = rankedProducts ? [section, maxPerCategory] : [section];
+  const queryParams: (string | number)[] = rankedProducts ? [section, maxPerCategory as number] : [section];
   try {
     const result = await db.query(primarySql, queryParams);
     return result.rows as AffiliateProduct[];
