@@ -162,7 +162,8 @@ export async function listBooksForCategory(categoryId: string): Promise<BookCate
   const db = getPool();
   if (!db) return [];
   try {
-    const own = await db.query(
+    const [own, affiliate] = await Promise.all([
+      db.query(
       `SELECT DISTINCT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
               COALESCE(NULLIF(p.short_description_en, ''), p.short_description) AS description,
               p.image_urls->>0 AS image_url, p.featured, p.created_at
@@ -174,8 +175,8 @@ export async function listBooksForCategory(categoryId: string): Promise<BookCate
           AND p.status = 'published' AND p.product_type = 'book' AND b.slug = 'mohand-osman'
         ORDER BY p.featured DESC, p.created_at DESC`,
       [categoryId]
-    );
-    const affiliate = await db.query(
+      ),
+      db.query(
       `SELECT DISTINCT p.slug, COALESCE(NULLIF(p.title_en, ''), p.title) AS title,
               COALESCE(NULLIF(p.description_en, ''), p.description) AS description,
               p.image_url, p.affiliate_url, p.featured, p.created_at
@@ -186,7 +187,8 @@ export async function listBooksForCategory(categoryId: string): Promise<BookCate
           AND p.status = 'published' AND p.section = 'books'
         ORDER BY p.featured DESC, p.created_at DESC`,
       [categoryId]
-    );
+      ),
+    ]);
     return [
       ...own.rows.map(row => ({ ...row, source: "own" as const })),
       ...affiliate.rows.map(row => ({ ...row, source: "affiliate" as const })),
