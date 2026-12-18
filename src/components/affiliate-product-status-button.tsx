@@ -61,7 +61,7 @@ export function AffiliateProductStatusButton({ id, status: initialStatus, en }: 
         </button>
       </form>
       {message ? (
-        <p role={isError ? "alert" : "status"} aria-live="polite" className={isError ? "rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800" : "rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800"}>
+        <p role={isError ? "alert" : "status"} aria-live="polite" className={isError ? "w-full rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800" : "w-full rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800"}>
           {message}
         </p>
       ) : null}
