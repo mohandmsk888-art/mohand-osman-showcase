@@ -24,11 +24,30 @@ export function AmazonProductTabs({
   disclosure: ReactNode;
 }) {
   const [active, setActive] = useState(initialCategory);
+  // Mount each category only when first visited, then keep it mounted.
+  // Returning to a visited category only toggles the hidden attribute.
+  const [visited, setVisited] = useState<Set<string>>(
+    () => new Set(initialCategory ? [initialCategory] : []),
+  );
+  const [allVisited, setAllVisited] = useState(!initialCategory);
+
   const activeTabClass = "!bg-[var(--ink)] !text-white border border-[var(--ink)]";
   const inactiveTabClass = "bg-transparent !text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--surface)]";
 
   function selectCategory(value: string) {
     setActive(value);
+
+    if (value) {
+      setVisited((current) => {
+        if (current.has(value)) return current;
+        const next = new Set(current);
+        next.add(value);
+        return next;
+      });
+    } else {
+      setAllVisited(true);
+    }
+
     const nextUrl = value
       ? `${basePath}?category=${encodeURIComponent(value)}`
       : basePath;
@@ -42,15 +61,27 @@ export function AmazonProductTabs({
         <button type="button" aria-pressed={!active} onClick={() => selectCategory("")} className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${!active ? activeTabClass : inactiveTabClass}`}>
           {allLabel}
         </button>
-        {categories.map(category => (
+        {categories.map((category) => (
           <button key={category.value} type="button" aria-pressed={active === category.value} onClick={() => selectCategory(category.value)} className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${active === category.value ? activeTabClass : inactiveTabClass}`}>
             {category.label}
           </button>
         ))}
       </div>
-      {active
-        ? categories.filter(category => category.value === active).map(category => <div key={category.value}>{category.content}</div>)
-        : children}
+
+      {allVisited && (
+        <div hidden={Boolean(active)}>
+          {children}
+        </div>
+      )}
+
+      {categories.map((category) =>
+        visited.has(category.value) ? (
+          <div key={category.value} hidden={active !== category.value}>
+            {category.content}
+          </div>
+        ) : null,
+      )}
+
       {disclosure}
     </>
   );
