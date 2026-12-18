@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { changeAffiliateProductStatusAction } from "@/app/admin/affiliate/actions";
+import { changeAffiliateProductStatusInlineAction } from "@/app/admin/affiliate/actions";
 
 type Props = {
   id: string;
