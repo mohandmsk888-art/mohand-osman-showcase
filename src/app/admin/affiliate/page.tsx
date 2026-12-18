@@ -22,7 +22,9 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
   const [books,products,params]=await Promise.all([listAffiliateProducts("books",false),listAffiliateProducts("products",false),searchParams]);
   const all=[...books,...products];
   const errors:Record<string,string> = en ? {
-    validation:"Check the required fields, Amazon URL, image URL, and slug.",
+    validation:"Check the required title, slug, Amazon URL, and HTTPS image URL.",
+    invalid_category:"Choose a valid main category and matching subcategory before saving or publishing.",
+    title_image:"Add a product title and an HTTPS product image before publishing.",
     duplicate:"This slug is already in use. Choose a different one.",
     save:"The affiliate product could not be saved. Check the Amazon link and try again.",
     migration_pending:"The Amazon quality-metrics database migration has not been applied yet. Existing records remain available, but product create/edit/publish needs the migration.",
@@ -32,7 +34,9 @@ export default async function AffiliateAdmin({searchParams}:{searchParams:Promis
     rating:"Amazon Products require a rating of at least 4.4.", monthly_bought:"Amazon Products require at least 1,000 bought in the past month.", category_limit:"A main category can contain no more than five published products.",
     delete:"The affiliate product could not be deleted."
   } : {
-    validation:"راجع الحقول المطلوبة ورابط أمازون والصورة ومعرّف الرابط.",
+    validation:"راجع العنوان المطلوب ومعرّف الرابط ورابط أمازون ورابط الصورة الآمن HTTPS.",
+    invalid_category:"اختر فئة رئيسية وقسمًا فرعيًا معتمدين ومتوافقين قبل الحفظ أو النشر.",
+    title_image:"أضف عنوان المنتج ورابط صورة HTTPS قبل النشر.",
     duplicate:"معرّف الرابط مستخدم بالفعل. اختر معرّفًا آخر.",
     save:"تعذر حفظ منتج العمولة. راجع رابط أمازون وحاول مجددًا.",
     migration_pending:"ترحيل أعمدة جودة منتجات أمازون لم يُطبّق على قاعدة البيانات بعد. ستظل السجلات الحالية متاحة، لكن إنشاء المنتجات أو تعديلها أو نشرها يحتاج إلى تطبيق الترحيل.",
