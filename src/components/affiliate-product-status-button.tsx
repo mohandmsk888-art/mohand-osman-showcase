@@ -37,7 +37,7 @@ export function AffiliateProductStatusButton({ id, status: initialStatus, en }: 
     setIsError(false);
 
     startTransition(async () => {
-      const result = await changeAffiliateProductStatusAction(formData);
+      const result = await changeAffiliateProductStatusInlineAction(formData);
       if (!result.ok) {
         const copy = errorMessages[result.errorCode];
         setMessage(copy ? (en ? copy.en : copy.ar) : (en ? "The action failed. Please try again." : "تعذر تنفيذ العملية. حاول مرة أخرى."));
