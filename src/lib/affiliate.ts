@@ -96,15 +96,15 @@ export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" |
   if (product.section === "products" && !affiliateProductsEnabled()) return null;
   return verifiedAffiliateUrl(product.affiliate_url);
 }
-export async function listAffiliateProducts(section: AffiliateSection, publicOnly = true): Promise<AffiliateProduct[]> {
+export async function listAffiliateProducts(section: AffiliateSection, publicOnly = true, category?: string | null): Promise<AffiliateProduct[]> {
   const db = getPool(); if (!db) return [];
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
   const rankedProducts = section === "products" && publicOnly;
   const primarySql = rankedProducts
-    ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
-    : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
+    ? `SELECT * FROM (SELECT ${columns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.amazon_rating DESC NULLS LAST,p.amazon_monthly_bought DESC NULLS LAST,p.amazon_review_count DESC NULLS LAST,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published' AND ($2::text IS NULL OR p.category=$2)) ranked WHERE category_rank<=5 ORDER BY category,featured DESC,amazon_rating DESC NULLS LAST,amazon_monthly_bought DESC NULLS LAST,created_at DESC LIMIT 120`
+    : `SELECT ${columns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} AND ($2::text IS NULL OR p.category=$2) ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
   try {
-    const result = await db.query(primarySql, [section]);
+    const result = await db.query(primarySql, [section, category ?? null]);
     return result.rows as AffiliateProduct[];
   } catch (error) {
     // The schema migration is intentionally separate from code deployment.
@@ -112,11 +112,45 @@ export async function listAffiliateProducts(section: AffiliateSection, publicOnl
     // still points at a database that has not received the additive metrics migration.
     if ((error as { code?: string })?.code !== "42703") throw error;
     const fallbackSql = rankedProducts
-      ? `SELECT * FROM (SELECT ${legacyColumns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published') ranked WHERE category_rank<=5 ORDER BY category,featured DESC,created_at DESC LIMIT 120`
-      : `SELECT ${legacyColumns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
-    const fallback = await db.query(fallbackSql, [section]);
+      ? `SELECT * FROM (SELECT ${legacyColumns},ROW_NUMBER() OVER (PARTITION BY lower(NULLIF(BTRIM(p.category),'')) ORDER BY p.featured DESC,p.created_at DESC) AS category_rank FROM public.affiliate_products p WHERE p.section=$1 AND p.status='published' AND ($2::text IS NULL OR p.category=$2)) ranked WHERE category_rank<=5 ORDER BY category,featured DESC,created_at DESC LIMIT 120`
+      : `SELECT ${legacyColumns} FROM public.affiliate_products p WHERE p.section=$1 ${publicOnly ? "AND p.status='published'" : ""} AND ($2::text IS NULL OR p.category=$2) ORDER BY p.featured DESC,p.created_at DESC LIMIT 120`;
+    const fallback = await db.query(fallbackSql, [section, category ?? null]);
     return fallback.rows as AffiliateProduct[];
   }
+}
+
+export type AffiliateAdminCounts = {
+  total: number;
+  books: { total: number; draft: number; published: number };
+  products: { total: number; draft: number; published: number };
+  categories: Record<"women" | "kitchen" | "electronics" | "miscellaneous", number>;
+};
+
+export async function getAffiliateAdminCounts(): Promise<AffiliateAdminCounts> {
+  const counts: AffiliateAdminCounts = {
+    total: 0,
+    books: { total: 0, draft: 0, published: 0 },
+    products: { total: 0, draft: 0, published: 0 },
+    categories: { women: 0, kitchen: 0, electronics: 0, miscellaneous: 0 },
+  };
+  const db = getPool();
+  if (!db) return counts;
+  const result = await db.query(
+    `SELECT section,status,category,COUNT(*)::int AS count
+       FROM public.affiliate_products
+      GROUP BY section,status,category`
+  );
+  for (const row of result.rows as Array<{ section: AffiliateSection; status: "draft" | "published"; category: string | null; count: number }>) {
+    const count = Number(row.count) || 0;
+    counts.total += count;
+    const sectionCounts = row.section === "books" ? counts.books : counts.products;
+    sectionCounts.total += count;
+    if (row.status === "draft" || row.status === "published") sectionCounts[row.status] += count;
+    if (row.section === "products" && row.category && row.category in counts.categories) {
+      counts.categories[row.category as keyof typeof counts.categories] += count;
+    }
+  }
+  return counts;
 }
 
 export async function createAffiliateProduct(input: {
