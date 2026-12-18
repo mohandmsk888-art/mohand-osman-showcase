@@ -55,6 +55,11 @@ function validate(input: ReturnType<typeof readInput>, requireSource = true) {
 function refresh() {
   revalidatePath("/admin"); revalidatePath("/admin/affiliate"); revalidatePath("/"); revalidatePath("/amazon-books"); revalidatePath("/amazon-products");
 }
+function affiliateReturnTarget(value: string) {
+  const tab = value.startsWith("affiliate-") ? value.slice("affiliate-".length) : "";
+  if (["books","women","kitchen","electronics","miscellaneous"].includes(tab)) return `/admin/affiliate?tab=${tab}`;
+  return "/admin/affiliate";
+}
 export async function createAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const input=readInput(data);
@@ -75,7 +80,8 @@ export async function createAffiliateProductAction(data: FormData) {
 export async function updateAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const input=readInput(data);
-  const target = input.section === "books" ? "/admin?tab=affiliate-books" : "/admin/affiliate";
+  const returnTo = formText(data,"return_to");
+  const target = input.section === "books" ? "/admin?tab=affiliate-books" : affiliateReturnTarget(returnTo);
   const separator = target.includes("?") ? "&" : "?";
   if (!input.id || !validate(input, false)) redirect(target + separator + "error=" + (input.section === "products" && (!isAmazonProductCategory(input.category) || !isAmazonProductSubcategory(input.category,input.subcategory)) ? "invalid_category" : "validation"));
   try { await updateAffiliateProduct(input); }
@@ -90,25 +96,29 @@ export async function updateAffiliateProductAction(data: FormData) {
     refresh(); redirect("/admin?tab=affiliate-books&affiliateUpdated=1"+(categoryWarning?"&categoryWarning=1":""));
   }
   refresh();
-  redirect("/admin/affiliate?updated=1");
+  redirect(target + (target.includes("?") ? "&" : "?") + "updated=1");
 }
 export async function changeAffiliateProductStatusAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); const status=formText(data,"status");
   if (!id || (status!=="draft" && status!=="published")) redirect("/admin/affiliate?error=validation");
   try { await setAffiliateProductStatus(id,status); }
-  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=(error as {code?:string})?.code==="42703"?"migration_pending":message.includes("INVALID_PRODUCT_CATEGORY")?"invalid_category":message.includes("Complete the product title and image")?"title_image":message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
+  catch (error) { const message=error instanceof Error?error.message:""; const errorCode=(error as {code?:string})?.code==="42703"?"migration_pending":message.includes("INVALID_PRODUCT_CATEGORY")?"invalid_category":message.includes("Complete the product title and image")?"title_image":message.includes("locked")?"locked":message.includes("Configure")?"tag":message.includes("rating")?"rating":message.includes("1,000")?"monthly_bought":message.includes("five published")?"category_limit":"publish"; const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":affiliateReturnTarget(returnTo); redirect(target+(target.includes("?")?"&":"?")+"error="+errorCode); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateUpdated=1");
   if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateUpdated=1");
+  const returnTo=formText(data,"return_to");
+  if (returnTo.startsWith("affiliate-")) { const target=affiliateReturnTarget(returnTo); redirect(target+(target.includes("?")?"&":"?")+"updated=1"); }
   redirect("/admin/affiliate?updated=1");
 }
 export async function deleteAffiliateProductAction(data: FormData) {
   if (!(await isAdminAuthenticated())) redirect("/admin/login");
   const id=formText(data,"id"); if(!id) redirect("/admin/affiliate?error=validation");
-  try { await deleteAffiliateProduct(id); } catch { const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":"/admin/affiliate"; redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
+  try { await deleteAffiliateProduct(id); } catch { const returnTo=formText(data,"return_to"); const target=returnTo==="affiliate-books"?"/admin?tab=affiliate-books":returnTo==="affiliate-products"?"/admin?tab=affiliate-products":affiliateReturnTarget(returnTo); redirect(target+(target.includes("?")?"&":"?")+"error=delete"); }
   refresh();
   if (formText(data,"return_to") === "affiliate-books") redirect("/admin?tab=affiliate-books&affiliateDeleted=1");
   if (formText(data,"return_to") === "affiliate-products") redirect("/admin?tab=affiliate-products&affiliateDeleted=1");
+  const returnTo=formText(data,"return_to");
+  if (returnTo.startsWith("affiliate-")) { const target=affiliateReturnTarget(returnTo); redirect(target+(target.includes("?")?"&":"?")+"deleted=1"); }
   redirect("/admin/affiliate?deleted=1");
 }
