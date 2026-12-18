@@ -30,7 +30,7 @@ export async function generateMetadata() {
 export default async function Home(){
  const locale=await getLocale();const en=locale==="en";
  const [allShirts,books,affiliateBooks,affiliateProducts,bookCollections]=await Promise.all([
-  listPublishedProducts("teeloom"),listPublishedProducts("mohand-osman"),listAffiliateProducts("books"),listAffiliateProducts("products"),getBookShowcaseCollections()
+  listPublishedProducts("teeloom"),listPublishedProducts("mohand-osman"),listAffiliateProducts("books"),listAffiliateProducts("products", true, 5),getBookShowcaseCollections()
  ]);
  const shirts=allShirts.filter(product=>product.tshirt_audience==="men"||product.tshirt_audience==="everyone");
  const ownFeatured=bySlug(books,bookCollections.ownFeatured.map(item=>item.slug));
