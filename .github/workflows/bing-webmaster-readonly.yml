@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fetch Bing account, quota, and crawl diagnostics (read-only)
+      - name: Fetch Bing account, quota, crawl, traffic, and issue diagnostics (read-only)
         env:
           BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
           BING_SITE_URL: https://mohand-osman-showcase.vercel.app/
@@ -24,7 +24,6 @@ jobs:
           import datetime
           import json
           import os
-          import re
           import sys
           import urllib.error
           import urllib.parse
@@ -47,7 +46,7 @@ jobs:
                   headers={
                       "Accept": "application/json",
                       "Content-Type": "application/json; charset=utf-8",
-                      "User-Agent": "MohandOsmanShowcase-BingReadOnly/1.1",
+                      "User-Agent": "MohandOsmanShowcase-BingReadOnly/1.2",
                   },
                   method="GET",
               )
@@ -60,6 +59,23 @@ jobs:
               except Exception as exc:
                   return None, {"error": type(exc).__name__}
 
+          def get_list_report(method, site_url, allowed_fields):
+              payload, error = get_json(method, {"siteUrl": site_url})
+              if error:
+                  return [], {"status": "error", **error}
+              rows = payload.get("d") if isinstance(payload, dict) else None
+              if not isinstance(rows, list):
+                  return [], {"status": "unexpected_response_structure"}
+              safe_rows = []
+              for row in rows:
+                  if isinstance(row, dict):
+                      safe_rows.append({
+                          field: row.get(field)
+                          for field in allowed_fields
+                          if field in row
+                      })
+              return safe_rows, {"status": "success", "record_count": len(safe_rows)}
+
           retrieved_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
           report = {
               "source": "Bing Webmaster API - JSON/HTTP (read-only)",
@@ -69,6 +85,8 @@ jobs:
               "site_url_exact_match": False,
               "submission_quota": None,
               "daily_stats": [],
+              "rank_and_traffic_stats": [],
+              "crawl_issues": [],
               "diagnostics": {},
           }
 
@@ -148,6 +166,24 @@ jobs:
                       "status": "unexpected_response_structure"
                   }
 
+          # Read-only traffic metrics: daily clicks and impressions.
+          traffic_rows, traffic_status = get_list_report(
+              "GetRankAndTrafficStats",
+              api_site_url,
+              ["Date", "Clicks", "Impressions"],
+          )
+          report["rank_and_traffic_stats"] = traffic_rows
+          report["diagnostics"]["get_rank_and_traffic_stats"] = traffic_status
+
+          # Read-only crawl issue list; retain only documented issue fields.
+          issue_rows, issue_status = get_list_report(
+              "GetCrawlIssues",
+              api_site_url,
+              ["Url", "HttpCode", "Issues", "InLinks"],
+          )
+          report["crawl_issues"] = issue_rows
+          report["diagnostics"]["get_crawl_issues"] = issue_status
+
           os.makedirs("bing-report", exist_ok=True)
           with open("bing-report/crawl-stats.json", "w", encoding="utf-8") as file:
               json.dump(report, file, ensure_ascii=False, indent=2)
@@ -157,6 +193,8 @@ jobs:
           print("Configured URL exact match:", report["site_url_exact_match"])
           print("Submission quota status:", (report["submission_quota"] or {}).get("status"))
           print("Crawl stats:", report["diagnostics"].get("get_crawl_stats", {}).get("daily_record_count", "unavailable"), "daily records")
+          print("Traffic stats:", traffic_status.get("record_count", "unavailable"), "daily records")
+          print("Crawl issues:", issue_status.get("record_count", "unavailable"), "URLs")
           print("Report saved as artifact: bing-crawl-stats")
           PY
 
