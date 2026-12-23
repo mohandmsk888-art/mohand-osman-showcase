@@ -14,15 +14,17 @@ export async function importAmazonEarningsAction(formData: FormData) {
   const file=formData.get("report");
   if(!(file instanceof File) || file.size===0) redirect("/admin/earnings?error=file");
   if(file.size>5_000_000) redirect("/admin/earnings?error=size");
+
+  let destination="/admin/earnings?imported=1";
   try {
     const csv=await file.text();
     const parsed=parseAmazonEarningsCsv(csv,currency);
     const inserted=await saveEarningsImport({source,currency:parsed.currency,earned:parsed.earned,paid:parsed.paid,pending:parsed.pending,reportLabel:parsed.reportLabel,fileName:file.name,contentHash:parsed.contentHash});
-    revalidatePath("/admin/earnings");
-    redirect(inserted?"/admin/earnings?imported=1":"/admin/earnings?duplicate=1");
+    destination=inserted?"/admin/earnings?imported=1":"/admin/earnings?duplicate=1";
   } catch(error) {
-    if(error instanceof Error && error.message==="NEXT_REDIRECT") throw error;
     const code=error instanceof Error?error.message:"import";
-    redirect("/admin/earnings?error="+encodeURIComponent(code));
+    destination="/admin/earnings?error="+encodeURIComponent(code);
   }
+  revalidatePath("/admin/earnings");
+  redirect(destination);
 }
