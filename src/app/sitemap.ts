@@ -7,7 +7,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = "https://mohand-osman-showcase.vercel.app";
   const locales = ["en", "ar"] as const;
   const staticPaths = [
-    "", "/tshirts", "/books", "/amazon-books",
+    "", "/tshirts", "/books",
     ...(affiliateProductsEnabled() ? ["/amazon-products"] : []),
     "/about", "/contact", "/newsletter", "/legal/privacy", "/legal/terms", "/legal/amazon-disclaimer",
   ];
