@@ -2,7 +2,7 @@ import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import { AffiliateProductCard } from "@/components/affiliate-product-card";
 import { listPublishedProducts } from "@/lib/products";
-import { affiliateShowcasePublicEnabled, listAffiliateProducts } from "@/lib/affiliate";
+import { listAffiliateProducts } from "@/lib/affiliate";
 import { getLocale, localizedPath } from "@/lib/locale";
 import { listBookCategories } from "@/lib/book-categories";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
