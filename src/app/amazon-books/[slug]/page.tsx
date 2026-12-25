@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getLocale, localizedPath } from "@/lib/locale";
-import { getPublishedAffiliateBook } from "@/lib/affiliate";
+import { affiliateShowcasePublicEnabled, getPublishedAffiliateBook } from "@/lib/affiliate";
 import { affiliateOutboundUrl } from "@/lib/affiliate";
 import { seoDescription, seoTitle } from "@/lib/seo-metadata";
 
@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function AffiliateBookDetails({ params }: { params: Promise<{ slug: string }> }) {
   const locale = await getLocale();
   const en = locale === "en";
+  if (!affiliateShowcasePublicEnabled()) notFound();
   const { slug } = await params;
   const book = await getPublishedAffiliateBook(slug);
   if (!book) notFound();
