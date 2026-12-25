@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getLocale, localizedPath } from "@/lib/locale";
-import { listAffiliateProducts } from "@/lib/affiliate";
+import { affiliateShowcasePublicEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { AffiliateProductCard } from "@/components/affiliate-product-card";
 import { listBookCategories } from "@/lib/book-categories";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
@@ -11,6 +12,7 @@ function orderBySlugs<T extends {slug:string}>(items:T[],slugs:string[]){const m
 function selectBySlugs<T extends {slug:string}>(items:T[],slugs:string[]){const map=new Map(items.map(item=>[item.slug,item]));return slugs.map(slug=>map.get(slug)).filter((item):item is T=>Boolean(item));}
 export default async function AmazonBooks(){
  const locale=await getLocale();const en=locale==="en";
+ if(!affiliateShowcasePublicEnabled()) notFound();
  const [allBooks,categories,collections]=await Promise.all([listAffiliateProducts("books"),listBookCategories(),getBookShowcaseCollections()]);
  const books=orderBySlugs(allBooks,[...collections.affiliateFeatured,...collections.affiliateRecent,...collections.affiliateRemaining].map(item=>item.slug));
  const featured=selectBySlugs(books,collections.affiliateFeatured.map(item=>item.slug));

@@ -88,6 +88,10 @@ export function verifiedAffiliateUrl(value: string | null): string | null {
     return isAmazon || host === "amzn.to" ? url.toString() : null;
   } catch { return null; }
 }
+export function affiliateShowcasePublicEnabled() {
+  // Affiliate content stays private until a commercially suitable hosting plan is selected.
+  return process.env.AMAZON_AFFILIATE_PUBLIC_SHOWCASE_ENABLED === "true";
+}
 export function affiliateProductsEnabled() {
   return process.env.AMAZON_PRODUCTS_ASSOCIATES_ENABLED === "true"
     && Boolean(process.env.AMAZON_PRODUCTS_ASSOCIATES_TAG?.trim());
@@ -97,6 +101,7 @@ export function affiliateOutboundUrl(product: Pick<AffiliateProduct, "section" |
   return verifiedAffiliateUrl(product.affiliate_url);
 }
 export async function listAffiliateProducts(section: AffiliateSection, publicOnly = true, maxPerCategory?: number): Promise<AffiliateProduct[]> {
+  if (publicOnly && !affiliateShowcasePublicEnabled()) return [];
   const db = getPool(); if (!db) return [];
   if (section === "products" && publicOnly && !affiliateProductsEnabled()) return [];
   // A category cap is an optional presentation concern used by the homepage only.
@@ -227,6 +232,7 @@ export async function saveAffiliateProductSeo(slug: string, seo: ProductSeoMetad
 
 
 export async function getPublishedAffiliateBook(slug: string): Promise<AffiliateProduct | null> {
+  if (!affiliateShowcasePublicEnabled()) return null;
   const db = getPool();
   if (!db) return null;
   const result = await db.query(

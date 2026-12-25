@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {getLocale,localizedPath} from "@/lib/locale";
-import {affiliateProductsEnabled,listAffiliateProducts} from "@/lib/affiliate";
+import {affiliateProductsEnabled,affiliateShowcasePublicEnabled,listAffiliateProducts} from "@/lib/affiliate";
 import {AffiliateProductCard} from "@/components/affiliate-product-card";
 import {AmazonProductTabs} from "@/components/amazon-product-tabs";
 import {AMAZON_PRODUCT_CATEGORIES,amazonProductCategoryLabel} from "@/lib/amazon-product-categories";
@@ -10,7 +10,7 @@ export const dynamic="force-dynamic";
 export async function generateMetadata(){
   const locale=await getLocale();
   const en=locale==="en";
-  const enabled=affiliateProductsEnabled();
+  const enabled=affiliateShowcasePublicEnabled() && affiliateProductsEnabled();
   return {
     title:en?"Amazon Products":"منتجات أمازون",
     description:en?"Explore selected Amazon products across useful categories, browse featured finds, and follow links to current product details and availability.":"منتجات مختارة من تصنيفات متنوعة.",

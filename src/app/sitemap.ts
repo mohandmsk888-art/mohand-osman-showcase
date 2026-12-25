@@ -1,14 +1,14 @@
 import type { MetadataRoute } from "next";
 import { listPublishedProducts } from "@/lib/products";
-import { affiliateProductsEnabled, listAffiliateProducts } from "@/lib/affiliate";
+import { affiliateProductsEnabled, affiliateShowcasePublicEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { listBookCategories } from "@/lib/book-categories";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = "https://mohand-osman-showcase.vercel.app";
   const locales = ["en", "ar"] as const;
   const staticPaths = [
-    "", "/tshirts", "/books", "/amazon-books",
-    ...(affiliateProductsEnabled() ? ["/amazon-products"] : []),
+    "", "/tshirts", "/books",
+    ...(affiliateShowcasePublicEnabled() && affiliateProductsEnabled() ? ["/amazon-products"] : []),
     "/about", "/contact", "/newsletter", "/legal/privacy", "/legal/terms", "/legal/amazon-disclaimer",
   ];
   const [products, categories, affiliateBooks] = await Promise.all([
