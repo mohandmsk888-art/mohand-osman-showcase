@@ -2,7 +2,7 @@ import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import { AffiliateProductCard } from "@/components/affiliate-product-card";
 import { listPublishedProducts } from "@/lib/products";
-import { listAffiliateProducts } from "@/lib/affiliate";
+import { affiliateShowcasePublicEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { getLocale, localizedPath } from "@/lib/locale";
 import { listBookCategories } from "@/lib/book-categories";
 import { getBookShowcaseCollections } from "@/lib/book-engagement";
@@ -37,7 +37,7 @@ function selectBySlugs<T extends {slug:string}>(items:T[],slugs:string[]) {
 export default async function Books({searchParams}:{searchParams:SearchParams}) {
   const locale=await getLocale(); const en=locale==="en"; const params=await searchParams;
   const query=(params.q||"").trim().slice(0,100);
-  const source=["all","own","amazon"].includes(params.source||"")?params.source||"all":"all";
+  const source=["all","own"].includes(params.source||"")?params.source||"all":"all";
   const sort=params.sort==="title"?"title":"recent"; const showAll=params.showAll==="1";
   const [allProducts,allAffiliateBooks,categories,collections]=await Promise.all([
     listPublishedProducts("mohand-osman"),listAffiliateProducts("books"),listBookCategories(),getBookShowcaseCollections()
@@ -51,8 +51,8 @@ export default async function Books({searchParams}:{searchParams:SearchParams}) 
     products=orderBySlugs(products,[...collections.ownFeatured,...collections.ownRecent,...collections.ownRemaining].map(item=>item.slug));
     affiliateBooks=orderBySlugs(affiliateBooks,[...collections.affiliateFeatured,...collections.affiliateRecent,...collections.affiliateRemaining].map(item=>item.slug));
   }
-  const total=allProducts.length+allAffiliateBooks.length;
-  const visibleOwn=source!=="amazon"; const visibleAmazon=source!=="own";
+  const total=allProducts.length;
+  const visibleOwn=true; const visibleAmazon=false;
   const ownFeatured=sort==="title"?products.slice(0,5):selectBySlugs(products,collections.ownFeatured.map(item=>item.slug));
   const ownRecent=sort==="title"?products.slice(5,10):selectBySlugs(products,collections.ownRecent.map(item=>item.slug));
   const ownRemaining=showAll?(sort==="title"?products.slice(10):selectBySlugs(products,collections.ownRemaining.map(item=>item.slug))):[];
@@ -68,12 +68,11 @@ export default async function Books({searchParams}:{searchParams:SearchParams}) 
   return <main className="container section">
     <p className="kicker">MOHAND OSMAN / BOOKS</p>
     <h1 className="title mt-4">{en?"Books and ideas from my journey":"كتب وأفكار من رحلتي"}</h1>
-    <p className="mt-5 max-w-2xl leading-8 text-[var(--muted)]">{en?"Discover my published work alongside selected books from Amazon. Browse by source, search by title or author, or choose a topic to find related books.":"اكتشف كتبي المنشورة إلى جانب الكتب المختارة من أمازون. تصفح حسب مصدر الكتاب، أو ابحث بالعنوان أو اسم المؤلف، أو اختر موضوعاً لتجد الكتب المرتبطة به."}</p>
+    <p className="mt-5 max-w-2xl leading-8 text-[var(--muted)]">{en?"Discover books published by Mohand Osman. Search by title or author, or choose a topic to find related books.":"اكتشف الكتب التي نشرها Mohand Osman. ابحث بالعنوان أو اسم المؤلف، أو اختر موضوعاً لتجد الكتب المرتبطة بها."}</p>
     <section className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5" aria-label={en?"Book library navigation":"التنقل في مكتبة الكتب"}>
       <div className="flex flex-wrap gap-2" aria-label={en?"Book sources":"مصادر الكتب"}>
         <Link href={tabHref("all")} aria-current={source==="all"?"page":undefined} prefetch={true} className={source==="all"?"rounded-full bg-[#1c3451] px-4 py-2 text-sm font-bold !text-white":"rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold !text-[#1c3451] hover:bg-white"}>{en?"All books":"كل الكتب"} <span className="opacity-75">({total})</span></Link>
         <Link href={tabHref("own")} aria-current={source==="own"?"page":undefined} prefetch={true} className={source==="own"?"rounded-full bg-[#1c3451] px-4 py-2 text-sm font-bold !text-white":"rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold !text-[#1c3451] hover:bg-white"}>{en?"My books":"كتبي"} <span className="opacity-75">({allProducts.length})</span></Link>
-        <Link href={tabHref("amazon")} aria-current={source==="amazon"?"page":undefined} prefetch={true} className={source==="amazon"?"rounded-full bg-[#1c3451] px-4 py-2 text-sm font-bold !text-white":"rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold !text-[#1c3451] hover:bg-white"}>{en?"Amazon selections":"كتب مختارة من أمازون"} <span className="opacity-75">({allAffiliateBooks.length})</span></Link>
       </div>
       <form action={localizedPath("/books",locale)} method="get" className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <input type="hidden" name="source" value={source}/>
