@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listPublishedProducts } from "@/lib/products";
-import { affiliateProductsEnabled, listAffiliateProducts } from "@/lib/affiliate";
+import { affiliateProductsEnabled, affiliateShowcasePublicEnabled, listAffiliateProducts } from "@/lib/affiliate";
 import { listBookCategories } from "@/lib/book-categories";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const locales = ["en", "ar"] as const;
   const staticPaths = [
     "", "/tshirts", "/books",
-    ...(affiliateProductsEnabled() ? ["/amazon-products"] : []),
+    ...(affiliateShowcasePublicEnabled() && affiliateProductsEnabled() ? ["/amazon-products"] : []),
     "/about", "/contact", "/newsletter", "/legal/privacy", "/legal/terms", "/legal/amazon-disclaimer",
   ];
   const [products, categories, affiliateBooks] = await Promise.all([
