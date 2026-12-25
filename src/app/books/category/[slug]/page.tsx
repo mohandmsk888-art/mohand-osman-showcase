@@ -35,7 +35,7 @@ export default async function BookCategoryPage({ params }: { params: Promise<{ s
   const category = await getBookCategoryBySlug(slug);
   if (!category) notFound();
   const categoryName = en ? category.name_en : (category.name_ar || category.name_en);
-  const items = await listBooksForCategory(category.id);
+  const items = (await listBooksForCategory(category.id)).filter(book => book.source === "own");
   return (
     <main className="container section">
       <p className="kicker">BOOKS / CATEGORY</p>
